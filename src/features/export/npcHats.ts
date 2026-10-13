@@ -66,7 +66,7 @@ export function buildHatGeometry(head: THREE.SkinnedMesh, spec: HatSpec) {
           const reach = along < 1.25 ? Math.pow(Math.cos(along / 1.25 * Math.PI / 2), .5) : 0
           length = .17 * reach * t; drop = .02 * t * t + .035 * Math.pow(Math.sin(along), 2) * t * reach
           if (front < 0) length = 0
-        } else { length = .12 * t; drop = .06 * t + .01 * t * t }
+        } else { length = .085 * t; drop = .07 * t + .012 * t * t }
         const point = base.clone().addScaledVector(out, length + (spec.kind === 'cap' ? .004 : .006) * t)
         point.y -= drop
         positions.push(point.x, point.y, point.z); uvs.push(j / columns, .72 + .28 * t)
