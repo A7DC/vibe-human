@@ -30,7 +30,7 @@ const copyAttribute = (attribute: Attribute, vertices: number[]): THREE.BufferAt
   return new THREE.BufferAttribute(values, attribute.itemSize, attribute.normalized)
 }
 
-function triangles(geometry: THREE.BufferGeometry) {
+export function triangles(geometry: THREE.BufferGeometry) {
   const index = geometry.getIndex(), count = index?.count ?? geometry.getAttribute('position').count
   const result: [number, number, number][] = []
   for (let i = 0; i < count; i += 3) result.push([index ? index.getX(i) : i, index ? index.getX(i + 1) : i + 1, index ? index.getX(i + 2) : i + 2])
@@ -38,7 +38,7 @@ function triangles(geometry: THREE.BufferGeometry) {
 }
 
 /** Retains source vertex identity: skin indices, weights, UVs and every supplied morph remain aligned. */
-function sliceGeometry(source: THREE.BufferGeometry, selected: [number, number, number][], offset: number, cuffThickness = 0): THREE.BufferGeometry {
+export function sliceGeometry(source: THREE.BufferGeometry, selected: [number, number, number][], offset: number, cuffThickness = 0): THREE.BufferGeometry {
   const vertices: number[] = [], mapped = new Map<number, number>(), indices: number[] = []
   const edges = new Map<string, { a: number; b: number; count: number }>()
   const sourcePosition = source.getAttribute('position')
@@ -87,7 +87,7 @@ function sliceGeometry(source: THREE.BufferGeometry, selected: [number, number, 
   return result
 }
 
-function skinnedPart(body: THREE.SkinnedMesh, name: string, geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[]) {
+export function skinnedPart(body: THREE.SkinnedMesh, name: string, geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[]) {
   const mesh = new THREE.SkinnedMesh(geometry, material)
   mesh.name = name
   mesh.position.copy(body.position); mesh.quaternion.copy(body.quaternion); mesh.scale.copy(body.scale)
@@ -308,7 +308,7 @@ function buildPatternTop(body: THREE.SkinnedMesh, name: string, material: THREE.
 }
 
 let trainerPanelTexture: THREE.DataTexture | undefined
-function getTrainerPanelTexture() {
+export function getTrainerPanelTexture() {
   if (trainerPanelTexture) return trainerPanelTexture
   const width = 64, height = 128, pixels = new Uint8Array(width * height * 4)
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
@@ -335,8 +335,23 @@ function getTrainerPanelTexture() {
   return map
 }
 
-/** Clean authored trainer volumes; raw toe triangles/rims never enter footwear. */
-function buildCleanTrainers(body: THREE.SkinnedMesh, upperName: string, soleName: string, upperColour: THREE.ColorRepresentation, soleColour: THREE.ColorRepresentation): THREE.SkinnedMesh[] {
+/** A lofted footwear ring. x/z scale the padded foot half-extents; cz offsets
+ * the ring centre from the padded foot centre, or czFraction places it at a
+ * fraction of foot length measured from the heel. section, when set, fits the
+ * ring to the actual body cross-section at height y plus that padding (ankles). */
+export type ShoeRing = { y: number; x: number; z: number; cz?: number; czFraction?: number; section?: number; tilt?: number }
+export type ShoeSpec = { padX: number; padZ: number; shiftZ: number; sides: number; sole: ShoeRing[]; upper: ShoeRing[] }
+export const CLASSIC_TRAINER_SPEC: ShoeSpec = {
+  padX: .022, padZ: .038, shiftZ: .014, sides: 16,
+  sole: [{ y: .008, x: 1, z: 1 }, { y: .067, x: .975, z: .985 }],
+  // Native +Z is the toe. The trouser hem hides v<~.7, so put the
+  // visible tongue/laces forward and raise the instep just behind the toe.
+  upper: [{ y: .062, x: .96, z: .97 }, { y: .126, x: .88, z: .91, cz: -.01 }, { y: .195, x: .80, z: .61, cz: -.025 }, { y: .245, x: .69, z: .31, czFraction: .31 }],
+}
+
+/** Data-driven foot-bound footwear geometry: [upper, sole], each weighted only
+ * to the approved DEF-foot bones with box-scaled build correctives. */
+export function buildFootwearGeometries(body: THREE.SkinnedMesh, spec: ShoeSpec): [THREE.BufferGeometry, THREE.BufferGeometry] {
   const source = body.geometry.getAttribute('position')
   const feet = [-1, 1].map(sign => {
     const indices: number[] = [], bounds = new THREE.Box3()
@@ -345,28 +360,42 @@ function buildCleanTrainers(body: THREE.SkinnedMesh, upperName: string, soleName
     if (bone < 0 || !indices.length) throw new Error('Approved foot bones/vertices missing')
     return { sign, indices, bounds, bone }
   })
+  // Body cross-section bounds near a height, per foot side, for fitted rings.
+  const sectionBounds = (sign: number, y: number) => {
+    // Sparse shin topology: widen the band until the section has enough samples.
+    for (const band of [.025, .045, .07, .1]) {
+      const bounds = new THREE.Box3(); let count = 0
+      for (let i = 0; i < source.count; i++) if (Math.abs(source.getY(i) - y) < band && Math.sign(source.getX(i)) === sign && Math.abs(source.getX(i)) < .5) { bounds.expandByPoint(new THREE.Vector3(source.getX(i), source.getY(i), source.getZ(i))); count++ }
+      if (count >= 8) return bounds
+    }
+    throw new Error(`No body cross-section at shoe ring height ${y}`)
+  }
   return [false, true].map(sole => {
     const positions: number[] = [], indices: number[] = [], weights: number[] = [], joints: number[] = [], owner: number[] = [], uv: number[] = []
-    const sides = 16
+    const sides = spec.sides
     feet.forEach((foot, f) => {
       const centre = foot.bounds.getCenter(new THREE.Vector3()), size = foot.bounds.getSize(new THREE.Vector3())
-      const halfX = size.x / 2 + .022, halfZ = size.z / 2 + .038, centreZ = centre.z + .014
+      const halfX = size.x / 2 + spec.padX, halfZ = size.z / 2 + spec.padZ, centreZ = centre.z + spec.shiftZ
       const start = positions.length / 3
-      const rings = sole ? [{ y: .008, x: 1, z: 1, cz: centreZ }, { y: .067, x: .975, z: .985, cz: centreZ }]
-        // Native +Z is the toe. The trouser hem hides v<~.7, so put the
-        // visible tongue/laces forward and raise the instep just behind the toe.
-        : [{ y: .062, x: .96, z: .97, cz: centreZ }, { y: .126, x: .88, z: .91, cz: centreZ - .01 }, { y: .195, x: .80, z: .61, cz: centreZ - .025 }, { y: .245, x: .69, z: .31, cz: foot.bounds.min.z + size.z * .31 }]
+      const rings = (sole ? spec.sole : spec.upper).map(ring => {
+        if (ring.section !== undefined) {
+          const section = sectionBounds(foot.sign, ring.y), c = section.getCenter(new THREE.Vector3()), s = section.getSize(new THREE.Vector3())
+          return { y: ring.y, cx: c.x, hx: s.x / 2 + ring.section, hz: s.z / 2 + ring.section, sx: ring.x, sz: ring.z, cz: c.z + (ring.cz ?? 0), tilt: ring.tilt }
+        }
+        return { y: ring.y, cx: centre.x, hx: halfX, hz: halfZ, sx: ring.x, sz: ring.z, cz: ring.czFraction !== undefined ? foot.bounds.min.z + size.z * ring.czFraction : centreZ + (ring.cz ?? 0), tilt: ring.tilt }
+      })
       for (const ring of rings) for (let j = 0; j < sides; j++) {
         const angle = j / sides * Math.PI * 2, x = Math.cos(angle), z = Math.sin(angle)
-        positions.push(centre.x + Math.sign(x) * Math.sqrt(Math.abs(x)) * halfX * ring.x, ring.y, ring.cz + Math.sign(z) * Math.sqrt(Math.abs(z)) * halfZ * ring.z)
-        uv.push(.5 + Math.sign(x) * Math.sqrt(Math.abs(x)) * ring.x / 2, .5 + (ring.cz + Math.sign(z) * Math.sqrt(Math.abs(z)) * halfZ * ring.z - centreZ) / (2 * halfZ))
+        // Optional tilt lowers the front of a ring (a toe box lower than the instep).
+        positions.push(ring.cx + Math.sign(x) * Math.sqrt(Math.abs(x)) * ring.hx * ring.sx, ring.tilt ? ring.y - ring.tilt * Math.max(0, Math.sign(z) * Math.sqrt(Math.abs(z))) : ring.y, ring.cz + Math.sign(z) * Math.sqrt(Math.abs(z)) * ring.hz * ring.sz)
+        uv.push(.5 + Math.sign(x) * Math.sqrt(Math.abs(x)) * (ring.hx === halfX ? ring.sx : ring.hx * ring.sx / halfX) / 2, .5 + (ring.cz + Math.sign(z) * Math.sqrt(Math.abs(z)) * ring.hz * ring.sz - centreZ) / (2 * halfZ))
         joints.push(foot.bone, 0, 0, 0); weights.push(1, 0, 0, 0); owner.push(f)
       }
       for (let ring = 0; ring < rings.length - 1; ring++) for (let j = 0; j < sides; j++) {
         const a = start + ring * sides + j, b = start + ring * sides + (j + 1) % sides, c = a + sides, d = b + sides
         indices.push(a, c, b, b, c, d)
       }
-      if (sole) for (let j = 1; j < sides - 1; j++) { indices.push(start, start + j, start + j + 1); indices.push(start + sides, start + sides + j + 1, start + sides + j) }
+      if (sole) for (let j = 1; j < sides - 1; j++) { indices.push(start, start + j, start + j + 1); indices.push(start + sides * (rings.length - 1), start + sides * (rings.length - 1) + j + 1, start + sides * (rings.length - 1) + j) }
     })
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
@@ -390,6 +419,14 @@ function buildCleanTrainers(body: THREE.SkinnedMesh, upperName: string, soleName
       return new THREE.BufferAttribute(delta, 3)
     })
     geometry.computeVertexNormals(); geometry.computeBoundingBox(); geometry.computeBoundingSphere()
+    return geometry
+  }) as [THREE.BufferGeometry, THREE.BufferGeometry]
+}
+
+/** Clean authored trainer volumes; raw toe triangles/rims never enter footwear. */
+function buildCleanTrainers(body: THREE.SkinnedMesh, upperName: string, soleName: string, upperColour: THREE.ColorRepresentation, soleColour: THREE.ColorRepresentation): THREE.SkinnedMesh[] {
+  return buildFootwearGeometries(body, CLASSIC_TRAINER_SPEC).map((geometry, index) => {
+    const sole = index === 1
     const name = sole ? soleName : upperName, mat = new THREE.MeshStandardMaterial({ color: sole ? soleColour : upperColour, roughness: .98, side: THREE.DoubleSide }); mat.name = name
     if (!sole) mat.map = getTrainerPanelTexture()
     const mesh = skinnedPart(body, name, geometry, mat); mesh.userData.garmentAuthoring = { source: 'clean foot-bound trainer volume', weightedTo: 'approved DEF-foot.L/R', runtimeCloth: false }; return mesh
@@ -532,7 +569,7 @@ export function bindFittedGarment(body: THREE.SkinnedMesh, fittedGeometry: THREE
 }
 
 /** Ease source anatomy into cloth; preserve every authored corrective delta and skin weight. */
-function relaxGarmentSilhouette(mesh: THREE.SkinnedMesh, kind: 'tshirt' | 'coat' | 'trousers') {
+export function relaxGarmentSilhouette(mesh: THREE.SkinnedMesh, kind: 'tshirt' | 'coat' | 'trousers') {
   const geometry = mesh.geometry, p = geometry.getAttribute('position')
   const boundaries = new Set<number>(geometry.userData.boundaryVertices ?? [])
   const mix = THREE.MathUtils.lerp
@@ -635,7 +672,7 @@ function relaxGarmentSilhouette(mesh: THREE.SkinnedMesh, kind: 'tshirt' | 'coat'
 }
 
 /** Rebuild base and corrective normals only after the final garment shape edit. */
-function refreshGarmentNormals(geometry: THREE.BufferGeometry) {
+export function refreshGarmentNormals(geometry: THREE.BufferGeometry) {
   const p = geometry.getAttribute('position')
   geometry.computeVertexNormals()
   const baseNormal = geometry.getAttribute('normal')

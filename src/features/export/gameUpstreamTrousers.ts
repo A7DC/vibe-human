@@ -11,15 +11,22 @@ import { solveCollisionConstraints } from '../clothing/simulation/collision/solv
 import { bindFittedGarment } from './exportGameGarments'
 
 /** A newly authored trouser pattern, using the original document/compiler/solver. */
-export function createGameTrouserDocument(): PatternDocument {
+/** One leg panel outline in native rest coordinates [x, y]. Inner x values are
+ * negative (towards the centre line). Every trouser cut is data on this table;
+ * the panel/seam construction below is shared. */
+export type TrouserOutline = Record<'waist-inner' | 'waist-outer' | 'hip' | 'outer-knee' | 'hem-outer' | 'hem-inner' | 'inner-knee' | 'crotch' | 'rise', [number, number]>
+export const DEFAULT_TROUSER_OUTLINE: TrouserOutline = {
+  'waist-inner': [0, 2.02], 'waist-outer': [.40, 2.02],
+  hip: [.53, 1.67], 'outer-knee': [.48, .97], 'hem-outer': [.43, .20],
+  'hem-inner': [-.025, .20], 'inner-knee': [-.05, .97],
+  crotch: [-.07, 1.48], rise: [-.025, 1.70],
+}
+const OUTLINE_ORDER = ['waist-inner', 'waist-outer', 'hip', 'outer-knee', 'hem-outer', 'hem-inner', 'inner-knee', 'crotch', 'rise'] as const
+
+export function createGameTrouserDocument(cut: TrouserOutline = DEFAULT_TROUSER_OUTLINE): PatternDocument {
   const panels: Record<string, PatternPanel> = {}, seams: Record<string, PatternSeam> = {}
   // Native rest coordinates, converted to the existing pattern editor's units.
-  const outline: [string, number, number][] = [
-    ['waist-inner', 0, 2.02], ['waist-outer', .40, 2.02],
-    ['hip', .53, 1.67], ['outer-knee', .48, .97], ['hem-outer', .43, .20],
-    ['hem-inner', -.025, .20], ['inner-knee', -.05, .97],
-    ['crotch', -.07, 1.48], ['rise', -.025, 1.70],
-  ]
+  const outline: [string, number, number][] = OUTLINE_ORDER.map(key => [key, cut[key][0], cut[key][1]])
   const edges = ['waist', 'outer-rise', 'outer-thigh', 'outer-calf', 'hem', 'inner-calf', 'inner-thigh', 'rise-lower', 'rise-upper']
   for (const sign of [-1, 1]) for (const face of ['front', 'back']) {
     const id = `${sign < 0 ? 'negative' : 'positive'}-${face}`
@@ -70,10 +77,12 @@ export function fitTrouserWaistPins(mesh: ClothSimMesh, collider: MeshSurfaceCol
   return records
 }
 
-export async function authorUpstreamTrousers(root: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.SkinnedMesh, options: { renderSubdivisions?: number } = {}) {
+export async function authorUpstreamTrousers(root: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.SkinnedMesh, options: { renderSubdivisions?: number; outline?: TrouserOutline; maxAuthoringMs?: number; underLayers?: THREE.SkinnedMesh[] } = {}) {
+  const maxAuthoringMs = options.maxAuthoringMs ?? 20000
+  if (!Number.isFinite(maxAuthoringMs) || maxAuthoringMs < 20000 || maxAuthoringMs > 600000) throw new Error('Trouser authoring budget must be between 20 and 600 seconds')
   const started = performance.now()
   const saved = { scale: root.scale.clone(), quaternion: root.quaternion.clone(), position: root.position.clone(), modelPosition: root.children[0].position.clone() }
-  const document = createGameTrouserDocument()
+  const document = createGameTrouserDocument(options.outline)
   const result = compileGarmentRuntime(document, { quality: 'high', seamSamples: 18, renderSubdivisions: options.renderSubdivisions ?? 12 })
   if (result.issues.some(issue => issue.severity === 'error')) throw new Error(JSON.stringify(result.issues))
   const runtime = result.value, mesh = runtime.simMesh
@@ -91,7 +100,14 @@ export async function authorUpstreamTrousers(root: THREE.Object3D, body: THREE.S
     const collider = rebuildAvatarMeshCollider([body, head], null, { id: 'avatar.mesh', skinOffset: .022, garmentThickness: .008, friction: .74, cellSize: .09, triangleStride: 1 })
     if (!collider) throw new Error('Original garment authoring body collider is unavailable')
     const waistAttachments = fitTrouserWaistPins(mesh, collider.snapshot)
-    const snapshot = { version: 1, proxies: [], meshColliders: [collider.snapshot] }
+    // Optional thin under layers (for example the bulkiest shoe envelope) use
+    // the original two-sided surface patches, never the solid body collider.
+    const layerParents = (options.underLayers ?? []).map(layer => ({ layer, parent: layer.parent }))
+    for (const { layer } of layerParents) body.parent!.add(layer)
+    root.updateMatrixWorld(true)
+    const layerCollider = options.underLayers?.length ? rebuildAvatarMeshCollider(options.underLayers, null, { id: 'trouser.layer', skinOffset: .022, garmentThickness: .008, friction: .74, cellSize: .09, triangleStride: 1 }) : null
+    for (const { layer, parent } of layerParents) { layer.removeFromParent(); parent?.add(layer) }
+    const snapshot = { version: 1, proxies: [], meshColliders: [collider.snapshot], ...(layerCollider ? { lowResMeshPatches: [{ ...layerCollider.snapshot, region: 'pelvis' as const }] } : {}) }
     const clearance = () => {
       const positions = new Float32Array(mesh.positions)
       solveCollisionConstraints({ ...mesh, positions, prevPositions: new Float32Array(positions) }, snapshot)
@@ -118,7 +134,7 @@ export async function authorUpstreamTrousers(root: THREE.Object3D, body: THREE.S
     const seamGapMax = () => mesh.seamConstraints.reduce((maximum, seam) => Math.max(maximum, Math.hypot(...[0, 1, 2].map(c => mesh.positions[seam.a * 3 + c] - mesh.positions[seam.b * 3 + c]))), 0)
     let steps = 0, maxMovement = Infinity, stable = 0, reason = 'step-cap'
     for (; steps < 240; steps++) {
-      if (performance.now() - simulationStarted > 20000) throw new Error('Upstream authoring exceeded its 20-second budget before completing the fixed 240 steps')
+      if (performance.now() - simulationStarted > maxAuthoringMs) throw new Error(`Upstream authoring exceeded its ${maxAuthoringMs / 1000}-second budget before completing the fixed 240 steps`)
       const previous = new Float32Array(mesh.positions)
       solver.step(snapshot); maxMovement = 0
       for (let i = 0; i < mesh.particleCount; i++) {

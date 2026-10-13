@@ -13,13 +13,52 @@ import { solveCollisionConstraints } from '../clothing/simulation/collision/solv
 import { bindFittedGarment } from './exportGameGarments'
 
 /** An offline invocation of the original interactive garment authoring pipeline. */
-export async function authorUpstreamDemo(root: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.SkinnedMesh, options: { fitToTorso?: boolean; liftSleeves?: boolean; casualEase?: boolean; underLayers?: THREE.SkinnedMesh[]; renderSubdivisions?: number; variant?: 'tshirt' | 'hoodie' | 'jacket'; thinLayers?: boolean; maxAuthoringMs?: number; editPattern?: (document: PatternDocument) => PatternDocument; placeAuthoringPins?: (mesh: ClothSimMesh) => void } = {}) {
+/** Editor-level operations on the original demo T-shirt panels, expressed as
+ * data. Every factor is applied to the sampled document BEFORE compiling and
+ * sewing; no finished mesh is displaced. The three presets reproduce the
+ * installed tee/hoodie/jacket exactly. New garments add a TopPattern instead
+ * of growing the variant union. Units: native human5 units (pattern unit .004).
+ */
+export type TopPattern = {
+  /** Torso ease on the original hem/underarm/shoulder points (casualEase). */
+  ease: { hemDrop: number; hemX: number; underarmX: number; shoulderX: number }
+  /** Long or mid-length sleeve: straight opening at endX, lifted above the
+   * shoulder by lift, opening depth (half circumference) opening. Omit for the
+   * original short tee sleeve. torsoEase multiplies hem/underarm x afterwards. */
+  sleeve?: { endX: number; lift: number; opening: number; torsoEase: number }
+  /** Optional extra shaping for new silhouettes (all default to no change). */
+  shape?: {
+    /** Dropped shoulder: shoulder points move outward by this native distance. */
+    shoulderOut?: number
+    /** Deeper armhole: underarm points move down by this native distance. */
+    underarmDown?: number
+    /** Widen the neck opening by this factor (neck point x and handles). */
+    neckX?: number
+    /** Extra hem width factor applied last (boxy or banded hems). */
+    hemX?: number
+  }
+  /** Delay gravity until seam assembly completes (long sleeves). */
+  gravityDelay: boolean
+}
+
+export const TOP_PATTERN_PRESETS: Record<'tshirt' | 'hoodie' | 'jacket', TopPattern> = {
+  tshirt: { ease: { hemDrop: .20, hemX: 1.45, underarmX: 1.40, shoulderX: 1.10 }, gravityDelay: false },
+  hoodie: { ease: { hemDrop: .20, hemX: 1.45, underarmX: 1.40, shoulderX: 1.10 }, sleeve: { endX: 1.43, lift: .04, opening: .34, torsoEase: 1.12 }, gravityDelay: true },
+  jacket: { ease: { hemDrop: .20, hemX: 1.45, underarmX: 1.40, shoulderX: 1.10 }, sleeve: { endX: 1.43, lift: .04, opening: .31, torsoEase: 1.08 }, gravityDelay: true },
+}
+
+const percent = (factor: number) => `${Math.round((factor - 1) * 100)}%`
+
+export async function authorUpstreamDemo(root: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.SkinnedMesh, options: { fitToTorso?: boolean; liftSleeves?: boolean; casualEase?: boolean; underLayers?: THREE.SkinnedMesh[]; renderSubdivisions?: number; variant?: 'tshirt' | 'hoodie' | 'jacket'; pattern?: TopPattern; thinLayers?: boolean; maxAuthoringMs?: number; editPattern?: (document: PatternDocument) => PatternDocument; placeAuthoringPins?: (mesh: ClothSimMesh) => void } = {}) {
   const started = performance.now()
   const maxAuthoringMs = options.maxAuthoringMs ?? 20000
-  if (!Number.isFinite(maxAuthoringMs) || maxAuthoringMs < 20000 || maxAuthoringMs > 60000) throw new Error('Authoring budget must be between 20 and 60 seconds')
+  // Upper bound raised for slower headless authoring; installed calls use 20-60 s.
+  if (!Number.isFinite(maxAuthoringMs) || maxAuthoringMs < 20000 || maxAuthoringMs > 600000) throw new Error('Authoring budget must be between 20 and 600 seconds')
   const saved = { scale: root.scale.clone(), quaternion: root.quaternion.clone(), position: root.position.clone(), modelPosition: root.children[0].position.clone() }
   const garment = createDemoGarment()
   const variant = options.variant ?? 'tshirt'
+  const pattern = options.pattern ?? TOP_PATTERN_PRESETS[variant]
+  const shape = pattern.shape, sleeve = pattern.sleeve
   const thinLayers = options.thinLayers ?? true
   const placements = structuredClone(DEMO_GARMENT_PLACEMENTS)
   if (options.fitToTorso) {
@@ -36,24 +75,35 @@ export async function authorUpstreamDemo(root: THREE.Object3D, body: THREE.Skinn
       panel.points[`${panel.id}-left-sleeve-top`].y = panel.points[`${panel.id}-left-shoulder`].y
     }
     if (options.casualEase) for (const panel of Object.values(garment.patterns)) for (const [id, point] of Object.entries(panel.points)) {
-      if (id.endsWith('-hem')) { point.y += .20 / .004; point.x *= 1.45 }
-      else if (id.endsWith('-underarm')) point.x *= 1.40
-      else if (id.endsWith('-shoulder')) point.x *= 1.10
+      if (id.endsWith('-hem')) { point.y += pattern.ease.hemDrop / .004; point.x *= pattern.ease.hemX }
+      else if (id.endsWith('-underarm')) point.x *= pattern.ease.underarmX
+      else if (id.endsWith('-shoulder')) point.x *= pattern.ease.shoulderX
     }
-    if (variant !== 'tshirt') for (const panel of Object.values(garment.patterns)) {
+    if (shape) for (const panel of Object.values(garment.patterns)) for (const [id, point] of Object.entries(panel.points)) {
+      const direction = Math.sign(point.x) || 1
+      if (shape.shoulderOut && id.endsWith('-shoulder')) point.x += direction * shape.shoulderOut / .004
+      if (shape.underarmDown && id.endsWith('-underarm')) point.y += shape.underarmDown / .004
+      if (shape.neckX && /-neck-(left|right)$/.test(id)) {
+        point.x *= shape.neckX
+        if (point.in) point.in.x *= shape.neckX
+        if (point.out) point.out.x *= shape.neckX
+      }
+    }
+    if (sleeve) for (const panel of Object.values(garment.patterns)) {
       for (const sign of ['left', 'right']) {
         const direction = sign === 'left' ? -1 : 1
         const shoulder = panel.points[`${panel.id}-${sign}-shoulder`]
         const top = panel.points[`${panel.id}-${sign}-sleeve-top`]
         const bottom = panel.points[`${panel.id}-${sign}-sleeve-bottom`]
-        top.x = bottom.x = direction * 1.43 / .004
-        top.y = shoulder.y + .04 / .004
-        bottom.y = top.y + (variant === 'hoodie' ? .34 : .31) / .004
+        top.x = bottom.x = direction * sleeve.endX / .004
+        top.y = shoulder.y + sleeve.lift / .004
+        bottom.y = top.y + sleeve.opening / .004
       }
       // Editor-level ease on the original torso edges. Sleeve/neck edges and
       // all eight original sewing relationships remain in the document.
-      for (const [id, point] of Object.entries(panel.points)) if (id.endsWith('-hem') || id.endsWith('-underarm')) point.x *= variant === 'hoodie' ? 1.12 : 1.08
+      for (const [id, point] of Object.entries(panel.points)) if (id.endsWith('-hem') || id.endsWith('-underarm')) point.x *= sleeve.torsoEase
     }
+    if (shape?.hemX) for (const panel of Object.values(garment.patterns)) for (const [id, point] of Object.entries(panel.points)) if (id.endsWith('-hem')) point.x *= shape.hemX
     for (const panel of Object.values(garment.patterns)) {
       const ys = Object.values(panel.points).map(point => point.y)
       // Keep the original highest neckline at native2.89 after editor resizing.
@@ -76,7 +126,7 @@ export async function authorUpstreamDemo(root: THREE.Object3D, body: THREE.Skinn
   }
   const panelDamping = Object.values(document.panels).map(panel => panel.damping).filter((value): value is number => Number.isFinite(value))
   const damping = panelDamping.length ? panelDamping.reduce((sum, value) => sum + value, 0) / panelDamping.length : SOLVER_PRESETS.high.damping
-  const solver = new XPBDClothSolver(mesh, { ...SOLVER_PRESETS.high, damping, ...(variant !== 'tshirt' ? { gravityDelayTime: SOLVER_PRESETS.high.sewingTime } : {}) })
+  const solver = new XPBDClothSolver(mesh, { ...SOLVER_PRESETS.high, damping, ...(pattern.gravityDelay ? { gravityDelayTime: SOLVER_PRESETS.high.sewingTime } : {}) })
   const layerParents = (options.underLayers ?? []).map(mesh => ({ mesh, parent: mesh.parent }))
   for (const { mesh: layer } of layerParents) body.parent!.add(layer)
   let output: THREE.BufferGeometry | undefined
@@ -197,10 +247,10 @@ export async function authorUpstreamDemo(root: THREE.Object3D, body: THREE.Skinn
     })
     output.computeBoundingBox(); output.computeBoundingSphere()
     geometries.forEach(geometry => geometry.dispose()); simulationGeometry.dispose(); bound.geometry.dispose(); (bound.material as THREE.Material).dispose()
-    report = { pipeline: 'Original createDemoGarment → toPatternDocument → compileGarmentRuntime → useGarmentSimulation initialization/embedding/smoothing helpers', quality: 'high', seamSamples: 18, variant, hemBoundaries, frozenSeams, hemLegInfluencesReassigned, renderSubdivisions: options.renderSubdivisions ?? 30, underLayers: (options.underLayers ?? []).map(mesh => mesh.name), layerCollision: thinLayers ? 'original two-sided lowResMeshPatches' : 'combined mesh surface',
+    report = { pipeline: 'Original createDemoGarment → toPatternDocument → compileGarmentRuntime → useGarmentSimulation initialization/embedding/smoothing helpers', quality: 'high', seamSamples: 18, variant, pattern, hemBoundaries, frozenSeams, hemLegInfluencesReassigned, renderSubdivisions: options.renderSubdivisions ?? 30, underLayers: (options.underLayers ?? []).map(mesh => mesh.name), layerCollision: thinLayers ? 'original two-sided lowResMeshPatches' : 'combined mesh surface',
       placements: document.panels, compilerIssues: result.issues, particles: mesh.particleCount, simTriangles: mesh.triangles.length / 3, renderVertices: output.getAttribute('position').count, renderTriangles: output.index!.count / 3,
       constraints: { stretch: mesh.stretchConstraints.length, shear: mesh.shearConstraints.length, bendDistance: mesh.bendDistanceConstraints.length, bend: mesh.bendConstraints.length, seam: mesh.seamConstraints.length, pin: mesh.pinConstraints.length },
-      originalPatternUnedited: !options.fitToTorso, editorOperations: options.fitToTorso ? ['Scale both original panels vertically to .98 native units', 'Place both panels at x0,z±.34,rotation0; derive centreY from edited bounds to anchor the highest neckline at native2.89', ...(options.liftSleeves ? ['Lift original sleeve-top points to shoulder height so assembly surrounds T-pose arms'] : []), ...(options.casualEase ? ['Extend original hem .20 native units; widen hem45%, underarm40%, shoulder10%; derive placement from edited bounds to preserve neckline at2.89'] : []), ...(variant !== 'tshirt' ? [`Extend original sleeve edges to native wrist x±1.43; cuff depth ${variant === 'hoodie' ? '.34' : '.31'}; torso edge ease ${variant === 'hoodie' ? '12%' : '8%'}`] : [])] : [], authoringBodyTranslation: [0, -3.1, 0], colliderBounds: collider.snapshot.bounds, usesBvh: !!collider.snapshot.bvh, bodyTriangles: collider.snapshot.indices.length / 3,
+      originalPatternUnedited: !options.fitToTorso, editorOperations: options.fitToTorso ? ['Scale both original panels vertically to .98 native units', 'Place both panels at x0,z±.34,rotation0; derive centreY from edited bounds to anchor the highest neckline at native2.89', ...(options.liftSleeves ? ['Lift original sleeve-top points to shoulder height so assembly surrounds T-pose arms'] : []), ...(options.casualEase ? [`Extend original hem ${String(pattern.ease.hemDrop).replace(/^0/, '')} native units; widen hem${percent(pattern.ease.hemX)}, underarm${percent(pattern.ease.underarmX)}, shoulder${percent(pattern.ease.shoulderX)}; derive placement from edited bounds to preserve neckline at2.89`] : []), ...(shape ? [`Additional shaping ${JSON.stringify(shape)}`] : []), ...(sleeve ? [`Extend original sleeve edges to native ${sleeve.endX >= 1.4 ? 'wrist ' : ''}x±${sleeve.endX}; cuff depth ${String(sleeve.opening).replace(/^0/, '')}; torso edge ease ${percent(sleeve.torsoEase)}`] : [])] : [], authoringBodyTranslation: [0, -3.1, 0], colliderBounds: collider.snapshot.bounds, usesBvh: !!collider.snapshot.bvh, bodyTriangles: collider.snapshot.indices.length / 3,
       parameters: solver.params, maxAuthoringMs, steps, reason, maxMovement, seamGapMax: seamGapMax(), before, after: clearance(), history, elapsedMs: performance.now() - started,
       limitations: ['Drape is frozen on the neutral body; supported body extremes use transferred rig correctives, not separate per-body simulations', `Original compiler renderer embedding uses ${options.renderSubdivisions ?? 30} subdivisions; simulation topology is unchanged`, 'Every exported candidate requires actual animation and supported body-extreme visual review', `The bounded step snapshot does not claim physical convergence; exceeding the ${maxAuthoringMs/1000}-second wall budget rejects export`, 'Empty compiler constraint arrays are preserved exactly, not filled with substitute constraints'] }
   } finally {

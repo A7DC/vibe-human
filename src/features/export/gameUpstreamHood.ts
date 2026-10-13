@@ -9,7 +9,7 @@ import { mergeGarmentPanels } from './mergeGarmentPanels'
 import { bindSewnRenderSeams } from './exportSewnSeams'
 
 type CollarPoint = { position: THREE.Vector3; vertex: number; distance: number; order?: number }
-function collarArc(geometry: THREE.BufferGeometry, sign: number): CollarPoint[] {
+export function collarArc(geometry: THREE.BufferGeometry, sign: number): CollarPoint[] {
   const uv = geometry.getAttribute('uv'), position = geometry.getAttribute('position'), index = geometry.index!
   const ranges = geometry.userData.panelVertexRanges as {panelId:string;start:number;count:number}[]
   const points: CollarPoint[] = []
@@ -48,7 +48,7 @@ function assertNeckContinuity(value: { positionMax: number; correctiveMax: numbe
  * are offline authoring attachments; exported cloth follows the existing rig. */
 export async function authorUpstreamHood(root: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.SkinnedMesh, hoodie: THREE.SkinnedMesh, extraLayers: THREE.SkinnedMesh[] = [], options: { maxAuthoringMs?: number } = {}) {
   const maxAuthoringMs = options.maxAuthoringMs ?? 20000
-  if (!Number.isFinite(maxAuthoringMs) || maxAuthoringMs < 20000 || maxAuthoringMs > 60000) throw new Error('Hood authoring budget must be between 20 and 60 seconds')
+  if (!Number.isFinite(maxAuthoringMs) || maxAuthoringMs < 20000 || maxAuthoringMs > 600000) throw new Error('Hood authoring budget must be between 20 and 600 seconds')
   const arcs = {'hood-left':collarArc(hoodie.geometry,-1),'hood-right':collarArc(hoodie.geometry,1)}
   const panel = (id: keyof typeof arcs, sign: number): PatternPanel => {
     const base = arcs[id].at(-1)!.distance / .004
