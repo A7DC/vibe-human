@@ -36,6 +36,15 @@ function polyDistance(px: number, py: number, poly: Poly) {
   for (let i = 1; i < poly.points.length; i++) d = Math.min(d, segmentDistance(px, py, poly.points[i - 1], poly.points[i]))
   return d
 }
+/**
+ * Topstitching: a dashed thread line `at` (native units, ~2× metres) from an edge, as on real
+ * sportswear (6 mm beside seams, just above rib bands). Dashes run along the panel (X + Y phase).
+ */
+function topstitch(distance: number, at: number, X: number, Y: number) {
+  if (Math.abs(distance - at) > .0022) return 1
+  return ((((X + Y) / .014) % 1 + 1) % 1) < .62 ? .74 : 1
+}
+
 /** Panel edges as native-unit polylines (pattern unit .004; y grows downward). */
 function panelPolylines(panel: PatternPanel, classify: (edgeId: string) => string, scaleY = 1): Poly[] {
   return panel.edges.map(edge => {
@@ -56,6 +65,7 @@ function baseShade(base: TopFabric['base'] | TrouserFabric['base'], x: number, y
     case 'fleece': return 238 + (hash(x >> 3, y >> 3) - .5) * 5 + (hash(x, y) - .5) * 3
     case 'polar': return 236 + (hash(x >> 1, y >> 1) - .5) * 12 + (hash(x >> 4, y >> 4) - .5) * 6
     case 'nylon': return 236 + (hash(x >> 4, y >> 2) - .5) * 3
+    case 'shell': return 234 + Math.sin((x + Math.sin(y * .21) * 9) * .37) * 4 + (hash(x >> 3, y >> 1) - .5) * 5 // crinkled shell nylon
     case 'tricot': return 238 + ((y % 2) ? 2 : -2)
     case 'twill': return 238 + (((x + y * 2) % 5) < 2 ? 2.5 : -1.5) + (hash(x >> 3, y) - .5) * 2
     case 'denim': return 214 + (((x + y * 2) % 6) < 3 ? 7 : -5) + (hash(x, 0) - .5) * 8 + (hash(x >> 1, y >> 4) - .5) * 6
@@ -81,11 +91,12 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
   const size = 512, half = 256
   const info = (['torso-front', 'torso-back'] as const).map(id => {
     const panel = panels[id]; if (!panel) throw new Error(`Missing panel ${id}`)
-    const classify = (edge: string) => edge === 'neck' ? 'neck' : edge === 'hem' ? 'hem' : edge.endsWith('sleeve-opening') ? 'cuff' : edge.endsWith('sleeve-top') ? 'sleeve-top' : 'seam'
+    const classify = (edge: string) => edge === 'neck' ? 'neck' : edge === 'hem' ? 'hem' : edge.endsWith('sleeve-opening') ? 'cuff' : edge.endsWith('sleeve-top') ? 'sleeve-top' : edge.endsWith('shoulder') ? 'shoulder' : edge.endsWith('sleeve-underarm') ? 'underarm' : edge.endsWith('side') ? 'side' : 'seam'
     const polys = panelPolylines(panel, classify), bounds = panelBounds(panel)
     const neck = polys.find(p => p.kind === 'neck')!, neckY = Math.max(...neck.points.map(p => p.y)), hemY = bounds.minY + bounds.height
-    const shoulder = panel.points[`${id}-right-shoulder`]
-    return { id, polys, bounds, neckY, hemY, shoulderX: Math.abs(shoulder.x) * .004, front: id === 'torso-front' }
+    const shoulder = panel.points[`${id}-right-shoulder`], underarm = panel.points[`${id}-right-underarm`], neckEdge = panel.points[`${id}-neck-right`], hem = panel.points[`${id}-right-hem`]
+    return { id, polys, bounds, neckY, hemY, shoulderX: Math.abs(shoulder.x) * .004, shoulderY: shoulder.y * .004, front: id === 'torso-front',
+      underarm: { x: Math.abs(underarm.x) * .004, y: underarm.y * .004 }, neckEdge: { x: Math.abs(neckEdge.x) * .004, y: neckEdge.y * .004 }, hem: { x: Math.abs(hem.x) * .004, y: hem.y * .004 } }
   })
   const trimRaster = new Uint8Array(size * size)
   const shadeAt = (px: number, py: number) => {
@@ -93,8 +104,9 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
     const u = clamp((px + .5) / size, 0, 1), v = clamp(((py - side * half) - 1 + .5) / 254, 0, 1)
     const X = panel.bounds.minX + u * panel.bounds.width, Y = panel.bounds.minY + v * panel.bounds.height, ax = Math.abs(X)
     let shade = baseShade(fabric.base, px, py)
-    const d: Record<string, number> = { neck: Infinity, hem: Infinity, cuff: Infinity, seam: Infinity, 'sleeve-top': Infinity }
+    const d: Record<string, number> = { neck: Infinity, hem: Infinity, cuff: Infinity, seam: Infinity, 'sleeve-top': Infinity, shoulder: Infinity, underarm: Infinity, side: Infinity }
     for (const poly of panel.polys) d[poly.kind] = Math.min(d[poly.kind], polyDistance(X, Y, poly))
+    d.seam = Math.min(d.seam, d.shoulder, d.underarm, d.side)
     const sleeveZone = ax > panel.shoulderX + .06
     // Quilted channels: horizontal on the body, around the arm on the sleeves.
     if (fabric.quilt) {
@@ -119,6 +131,14 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
       if (Math.abs(dist - .02) < .0035 || Math.abs(dist - .029) < .003) shade *= .86
     }
     if (!fabric.rib?.neck && d.neck < .006) shade *= .9
+    // Baked topstitching (the close-up player garments and the crowd share these maps).
+    if (!fabric.quilt) {
+      shade *= topstitch(d.seam, .012, X, Y) * topstitch(d['sleeve-top'], .012, X, Y)
+      for (const [kind, width] of [['hem', fabric.rib?.hem], ['cuff', fabric.rib?.cuff], ['neck', fabric.rib?.neck]] as const) {
+        if (width) shade *= topstitch(d[kind], width + .008, X, Y)
+        else if (kind !== 'neck') shade *= topstitch(d[kind], .018, X, Y) * topstitch(d[kind], .028, X, Y)
+      }
+    }
     if (panel.front) {
       const zipEnd = fabric.zip === 'full' ? panel.hemY : fabric.zip === 'quarter' ? panel.neckY + .34 : -Infinity
       if (fabric.zip && Y < zipEnd + .004) {
@@ -128,6 +148,11 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
         if (fabric.zip === 'quarter' && Math.abs(Y - zipEnd) < .006 && ax < .03) shade *= .7
         // Puller near the collar.
         if (Y > panel.neckY && Y < panel.neckY + .05 && ax < .013) shade = 80
+      }
+      if (fabric.buttons === 'full') {
+        // Button-through front: a placket down the centre front, buttons every .13 to the hem.
+        if (ax < .03 && Y < panel.hemY) { shade *= .97; if (Math.abs(ax - .03) < .004 || ax < .0025) shade *= .8 }
+        for (let by = panel.neckY + .06; by < panel.hemY - .06; by += .13) { const r = Math.hypot(X, Y - by); if (r < .013) shade = r < .008 ? 225 : 150 }
       }
       if (fabric.placket) {
         const bottom = panel.neckY + .24
@@ -164,10 +189,35 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
       const dt = d['sleeve-top']
       if ((dt > .012 && dt < .034) || (dt > .05 && dt < .072)) trim = 1
     }
-    if (fabric.trim?.chestBand) {
+    // True sleeve cloth: outside the shoulder and not the torso below the armpit (wide
+    // hems reach past the shoulder line). New trims use this; older ones keep sleeveZone.
+    const sideX = panel.underarm.x + (panel.hem.x - panel.underarm.x) * clamp((Y - panel.underarm.y) / (panel.hem.y - panel.underarm.y), 0, 1)
+    const inSleeve = sleeveZone && !(Y > panel.underarm.y && ax < sideX + .01)
+    const t = fabric.trim, zipGap = panel.front && fabric.zip === 'full' && ax < .024
+    if (t?.chestBand) {
       const top = panel.neckY + .2, bottom = top + .11
-      if (Y > top && Y < bottom && ax < panel.shoulderX + .02 && !(panel.front && ax < .024)) trim = 1
+      if (Y > top && Y < bottom && ax < panel.shoulderX + .02 && !zipGap) trim = 1
     }
+    if (t?.hoop) {
+      // Measured from the shoulder (same on front and back). Arms hang down, so on the
+      // sleeves the same drop is a distance along the arm: a ring, not a stripe along it.
+      const top = panel.shoulderY + .3, bottom = top + .11
+      if (!inSleeve && Y > top && Y < bottom && !zipGap) trim = 1
+      // The arm hangs from the deltoid, ~.12 inside the shoulder point: start the ring that much sooner.
+      const alongArm = ax - panel.shoulderX + .12
+      if (inSleeve && alongArm > top - panel.shoulderY && alongArm < bottom - panel.shoulderY) trim = 1
+    }
+    // Raglan line: from the neckline edge to the underarm.
+    const raglanX = panel.neckEdge.x + (panel.underarm.x - panel.neckEdge.x) * clamp((Y - panel.neckEdge.y) / (panel.underarm.y - panel.neckEdge.y), 0, 1)
+    if (t?.sleevePanels && inSleeve) trim = 1
+    if (t?.raglan && (inSleeve || (ax > raglanX && Y < panel.underarm.y + .02))) trim = 1
+    if (t?.yoke && Y < panel.shoulderY + t.yoke && !inSleeve && !zipGap) trim = 1
+    if (t?.piping && (d['sleeve-top'] < .016 || d.shoulder < .016) && Math.min(d['sleeve-top'], d.shoulder) > .005 && d.cuff > .03) trim = 1
+    if (t?.sidePanels && ((d.side < .07 && !inSleeve) || (d.underarm < .05 && inSleeve)) && d.hem > (fabric.rib?.hem ?? 0) && d.cuff > (fabric.rib?.cuff ?? 0)) trim = 1
+    if (t?.hemBand && d.hem > (fabric.rib?.hem ?? 0) + .01 && d.hem < (fabric.rib?.hem ?? 0) + .01 + t.hemBand && !zipGap) trim = 1
+    if (t?.diagonal && !zipGap && ((!inSleeve && (Y - panel.neckY) - (panel.front ? X : -X) * .55 < .26) || (inSleeve && (panel.front ? X : -X) < 0))) trim = 1
+    if (t?.bowling && panel.front && !inSleeve && ax > .1 && ax < .17 && Y > panel.neckY - .02 && d.hem > .03 && d.seam > .006) trim = 1
+    if (t?.sleeveBand && inSleeve && d.cuff > .012 && d.cuff < .012 + t.sleeveBand) trim = 1
     if (trim) trimRaster[py * size + px] = 255
     return shade
   }
@@ -200,7 +250,7 @@ export function paintTrouserFabric(geometry: THREE.BufferGeometry, panels: Recor
     const bounds = panelBounds(panel), point = (key: string) => ({ x: panel.points[key].x * .004, y: panel.points[key].y * .004 })
     return { id, polys, bounds, front: id.endsWith('front'), sign: id.startsWith('negative') ? -1 : 1, waistInner: point('waist-inner'), waistOuter: point('waist-outer'), hip: point('hip'), crotch: point('crotch'), riseTop: point('rise') }
   })
-  const trimRaster = new Uint8Array(size * size), pocketRaster = new Uint8Array(size * size), pocketShade = new Uint8Array(size * size)
+  const trimRaster = new Uint8Array(size * size), trimShade = new Uint8Array(size * size), pocketRaster = new Uint8Array(size * size), pocketShade = new Uint8Array(size * size)
   const shadeAt = (px: number, py: number) => {
     const slot = Math.min(3, Math.floor(px / tile)), panel = info[slot]
     const u = clamp((px - slot * tile - 1 + .5) / (tile - 2), 0, 1), v = clamp((py - 1 + .5) / (size - 2), 0, 1)
@@ -220,17 +270,21 @@ export function paintTrouserFabric(geometry: THREE.BufferGeometry, panels: Recor
       if (panel.front && height > 1.3 && height < 1.5 && outward < .2) for (let k = 0; k < 3; k++) if (Math.abs((height - 1.34 - k * .045) - (outward - .02) * .35) < .004 && outward > .03) shade *= 1.1
     }
     if (d.outer < .004 || d.inner < .004 || d.rise < .004) shade *= .86
+    // Baked topstitching beside the leg seams and the rise (denim keeps its own twin needle below).
+    if (fabric.base !== 'denim') shade *= topstitch(d.outer, .012, X, Y) * topstitch(d.inner, .012, X, Y) * topstitch(d.rise, .012, X, Y)
     if (fabric.base === 'denim' && (Math.abs(d.outer - .009) < .0025 || Math.abs(d.inner - .009) < .0025)) shade *= .84
     // Waistband.
     const band = fabric.elasticWaist ? .07 : .05
     if (d.waist < band) {
       shade *= fabric.elasticWaist ? (.9 + .06 * (px % 2 ? 1 : -1)) : .96
       if (Math.abs(d.waist - band) < .004) shade *= .84
+      shade *= topstitch(d.waist, band + .008, X, Y)
       if (!fabric.elasticWaist) for (const f of [.18, .78]) { const lx = panel.waistInner.x + (panel.waistOuter.x - panel.waistInner.x) * f; if (Math.abs(X - lx) < .012 && d.waist < band + .012) shade *= Math.abs(Math.abs(X - lx) - .012) < .004 ? .75 : .97 }
     }
     // Hem.
     if (fabric.cuffRib) {
       if (d.hem < fabric.cuffRib) { shade *= .85 + .07 * (px % 2 ? 1 : -1); if (Math.abs(d.hem - fabric.cuffRib) < .004) shade *= .82 }
+      shade *= topstitch(d.hem, fabric.cuffRib + .008, X, Y)
     } else {
       if (d.hem < .005) shade *= .9
       if (Math.abs(d.hem - .022) < .003 || Math.abs(d.hem - .03) < .0025) shade *= .84
@@ -251,7 +305,19 @@ export function paintTrouserFabric(geometry: THREE.BufferGeometry, panels: Recor
         if (Math.abs(Math.abs(X - cx) - halfW) < .005 || Math.abs(height - top) < .005) shade *= .78
       }
     }
-    if (fabric.sideStripe && d.outer < .03 && d.waist > band && d.hem > (fabric.cuffRib ?? 0)) trimRaster[py * size + px] = 255
+    const legRun = d.waist > band && d.hem > (fabric.cuffRib ?? 0)
+    const stripe = fabric.sidePanel ? .075 : fabric.sideStripe || fabric.poppers ? .03 : fabric.piping ? .016 : 0
+    if (legRun && d.outer < stripe) trimRaster[py * size + px] = 255
+    if (legRun && fabric.twinStripe && ((d.outer > .004 && d.outer < .022) || (d.outer > .036 && d.outer < .054))) trimRaster[py * size + px] = 255
+    if (fabric.poppers && legRun && d.outer < .03) {
+      // Press studs every 9 cm down the stripe.
+      const k = ((height - .2) / .09) % 1, r = Math.hypot((k < .5 ? k : k - 1) * .09, d.outer - .015)
+      if (r < .009) trimShade[py * size + px] = r < .005 ? 205 : 120
+    }
+    if (fabric.zipAnkle && height < .2 + (fabric.cuffRib ?? 0) + .2 && d.hem > (fabric.cuffRib ?? 0)) {
+      if (d.outer < .006) shade = Math.min(shade, (py % 3 === 0 ? 70 : 100))
+      else if (d.outer < .016) shade *= .82
+    }
     if (fabric.cargoPockets && d.outer < .14 && height > .92 && height < 1.3) {
       pocketRaster[py * size + px] = 255
       let p = baseShade('twill', px, py) * .985
@@ -265,7 +331,7 @@ export function paintTrouserFabric(geometry: THREE.BufferGeometry, panels: Recor
   const map = greyTexture(`${name}-fabric`, size, size, shadeAt)
   const sampler = (raster: Uint8Array) => (u: number, v: number) => raster[clamp(Math.floor(v * size), 0, size - 1) * size + clamp(Math.floor(u * size), 0, size - 1)] / 255
   const result: TrouserFabricResult = { map }
-  if (trimRaster.some(Boolean)) result.trim = { map: greyTexture(`${name}-trim`, size, size, (x, y) => 246 + (hash(x, y >> 1) - .5) * 3, (x, y) => trimRaster[y * size + x]), mask: sampler(trimRaster) }
+  if (trimRaster.some(Boolean)) result.trim = { map: greyTexture(`${name}-trim`, size, size, (x, y) => trimShade[y * size + x] || 246 + (hash(x, y >> 1) - .5) * 3, (x, y) => trimRaster[y * size + x]), mask: sampler(trimRaster) }
   if (pocketRaster.some(Boolean)) result.pockets = { map: greyTexture(`${name}-pockets`, size, size, (x, y) => pocketShade[y * size + x], (x, y) => pocketRaster[y * size + x]), mask: sampler(pocketRaster) }
   return result
 }
@@ -284,35 +350,57 @@ export function paintCollar(spec: CollarSpec, name: string, tipping = false) {
   })
 }
 
-/** Footwear: uppers use the plan-view UVs (u lateral, v heel→toe); soles use cylindrical UVs. */
+/** Footwear: uppers use the plan-view UVs (u lateral, v heel→toe); soles use cylindrical UVs
+ * (u around the foot from the outside, heel at u≈.75; v up the sole). */
 export function paintShoe(style: ShoeStyle, name: string) {
+  const suede = style === 'skate' || style === 'chunkyskate' || style === 'terrace' || style === 'boot'
+  const sporty = style === 'runner' || style === 'bubble' || style === 'trail' || style === 'tech'
+  const tall = style === 'hightop' || style === 'basketball' || style === 'boot'
   const upper = greyTexture(`${name}-upper`, 128, 128, (x, y) => {
     const u = (x + .5) / 128, v = (y + .5) / 128, side = Math.abs(u - .5)
-    let tone = style === 'skate' ? 228 + (hash(x >> 1, y >> 1) - .5) * 10 : style === 'runner' ? 236 + ((x + y) % 4 === 0 ? -14 : 0) : 249
-    const laceStart = style === 'hightop' ? .3 : .38
-    if (side < .17 && v > laceStart && v < .76) tone = style === 'skate' ? 214 : 222
+    let tone = suede ? 228 + (hash(x >> 1, y >> 1) - .5) * (style === 'boot' ? 16 : 10)
+      : style === 'runner' || style === 'bubble' ? 236 + ((x + y) % 4 === 0 ? -14 : 0)
+      : style === 'tech' ? 238 + (y % 3 === 0 ? -10 : 0)
+      : style === 'plimsoll' ? 240 + (((x + y) % 2) ? 3 : -3)
+      : 249
+    const laceStart = tall ? .3 : .38
+    if (side < .17 && v > laceStart && v < .76) tone = suede ? 214 : 222
     if (side > .15 && side < .18 && v > laceStart + .02 && v < .75) tone = 180
-    const rows = style === 'hightop' ? [.36, .44, .52, .6, .68] : [.46, .54, .62, .7]
+    const rows = tall ? [.36, .44, .52, .6, .68] : style === 'plimsoll' ? [.5, .58, .66] : [.46, .54, .62, .7]
     for (const row of rows) if (side < .15 && (Math.abs(v - row - (u - .5) * .2) < .009 || Math.abs(v - row + (u - .5) * .2) < .009)) tone = 128
     if (Math.abs(v - (.84 - side * side * .3)) < .009) tone = 184 // toe cap seam
-    if (style === 'classic' || style === 'hightop') { if (v > .86 && (x % 5 === 0) && (y % 5 === 0)) tone = 200 }
-    if (style === 'runner') {
+    if (style === 'classic' || tall || style === 'court') { if (v > .86 && (x % 5 === 0) && (y % 5 === 0)) tone = 200 }
+    if (sporty) {
       // Abstract layered overlays: two wavy bands on each side (no brand forms).
       for (const k of [0, 1]) if (side > .22 && Math.abs(v - (.35 + k * .2) - Math.sin(side * 18) * .03) < .025) tone = k ? 205 : 175
       if (v < .16) tone = 160 // heel counter
+      if (style === 'trail' && v > .86) tone = 150 // rubber toe bumper
     }
-    if (style === 'skate' && side > .25 && Math.abs(v - .52) < .012) tone = 190 // side stitch line
-    if (style === 'classic' && side > .26 && Math.abs(v - .38 - side * .3) < .006) tone = 196 // overlay stitch
-    if (v < .14 && style !== 'runner') tone = Math.min(tone, 214) // heel tab
+    if ((style === 'skate' || style === 'chunkyskate') && side > .25 && Math.abs(v - .52) < .012) tone = 190 // side stitch line
+    if ((style === 'classic' || style === 'court') && side > .26 && Math.abs(v - .38 - side * .3) < .006) tone = 196 // overlay stitch
+    if (style === 'court' && side > .3 && v > .3 && v < .62 && (x % 4 === 0) && (y % 4 === 0)) tone = 170 // perforated side panel
+    if (style === 'terrace' && v > .78) tone *= .93 // suede toe overlay
+    if (style === 'terrace' && side > .27 && Math.abs(v - .55) < .1 && Math.abs(v - .55) > .085) tone = 170 // side panel stitch
+    if (style === 'basketball' && side > .25 && Math.abs(v - .5) < .14) tone *= .9 // ankle side panel
+    if (style === 'boot' && Math.abs(v - .8) < .008) tone = 160 // moc toe stitch
+    if (style === 'plimsoll' && v > .9) tone = 236 // rubber toe cap
+    if (v < .14 && !sporty) tone = Math.min(tone, 214) // heel tab
     return tone
   })
   const sole = greyTexture(`${name}-sole`, 128, 32, (x, y) => {
-    const v = (y + .5) / 32
+    const u = (x + .5) / 128, v = (y + .5) / 32
     let tone = 246
-    if (v < .22) tone = style === 'runner' ? 120 : 165 // tread band
+    if (v < .22) tone = sporty ? 120 : style === 'boot' ? 110 : 165 // tread band
+    if (style === 'trail' || style === 'boot') { if (v < .35 && (x % 6 < 2)) tone = 95 } // lugs
     if (Math.abs(v - .22) < .03) tone = 140
-    if (style === 'runner' && v > .45 && v < .7) tone = 205 // two-tone midsole
-    if (style !== 'runner' && Math.abs(v - .62) < .035 && x % 3 !== 0) tone = 190 // stitch line
+    if ((style === 'runner' || style === 'trail') && v > .45 && v < .7) tone = 205 // two-tone midsole
+    if (style === 'bubble' && v > .3 && v < .78) {
+      // Visible air windows each side of the heel (dark with a highlight edge).
+      for (const c of [.63, .87]) { const d = Math.abs(u - c); if (d < .07) tone = d > .062 ? 230 : v > .68 ? 200 : 70 + (v - .3) * 120 }
+    }
+    if (style === 'tech' && v > .35 && Math.abs(((u * 12) % 1) - .5) < .06) tone = 200 // sculpted midsole lines
+    if (!sporty && style !== 'boot' && Math.abs(v - .62) < .035 && x % 3 !== 0) tone = 190 // stitch line
+    if (style === 'plimsoll' && Math.abs(v - .7) < .06) tone = 150 // foxing stripe
     if (v > .93) tone = 225
     return tone
   })
@@ -320,30 +408,38 @@ export function paintShoe(style: ShoeStyle, name: string) {
 }
 
 /** Hats: u runs around the head (front centre at u=0/1), v∈[0,.7] crown from the
- * lower edge to the top, v∈[.72,1] brim from the crown outward. */
+ * lower edge to the top, v∈[.72,1] brim (or pompom) from the crown outward. */
 export function paintHat(kind: HatSpec['kind'], name: string) {
+  const knit = kind === 'beanie' || kind === 'bobble'
   return greyTexture(`${name}-fabric`, 256, 256, (x, y) => {
     const u = (x + .5) / 256, v = (y + .5) / 256
-    if (kind === 'beanie') {
+    if (knit) {
+      if (v > .71) return 228 + (hash(x >> 1, y >> 1) - .5) * 40 // pompom yarn
       let tone = 236 * (.9 + .08 * (x % 3 === 0 ? -1 : 1))
-      if (v < .26 * .7 / .7 && v < .2) tone *= .96 // turned cuff
+      if (v < .2) tone *= .96 // turned cuff
       if (Math.abs(v - .2) < .01) tone *= .8
       if (v > .64) tone *= .94
       return tone
     }
+    // Peaked hats share six-panel construction (a camp cap has five); the peak sits at u=.5 when reversed.
+    const peaked = kind !== 'bucket' && kind !== 'bell'
+    const back = kind === 'reversed' ? 0 : .5
     if (v < .7) {
-      let tone = baseShade('twill', x, y)
-      const panels = kind === 'cap' ? 6 : 4
-      if (Math.abs(((u * panels) % 1) - .5) > .49 || ((u * panels) % 1) < .012) tone *= .78 // panel seams (front centre seam on caps)
+      let tone = baseShade(kind === 'bell' ? 'fleece' : 'twill', x, y)
+      const panels = kind === 'camp' ? 5 : peaked ? 6 : 4
+      if (Math.abs(((u * panels) % 1) - .5) > .49 || ((u * panels) % 1) < .012) tone *= .78 // panel seams
       if (Math.abs(v - .05) < .012) tone *= .86 // edge stitch
-      if (kind === 'cap' && Math.abs(v - .42) < .02 && Math.abs(((u * panels) % 1) - .5) < .05 && Math.abs(u - .0) > .12 && Math.abs(u - 1) > .12) tone *= .7 // eyelets
+      if (peaked && kind !== 'visor' && Math.abs(v - .42) < .02 && Math.abs(((u * panels) % 1) - .5) < .05 && Math.abs(u - back) > .12 && Math.abs(u - back - 1) > .12 && Math.abs(u - back + 1) > .12) tone *= .7 // eyelets
+      if (kind === 'trucker' && Math.abs(u - back) < .3 && v > .07) tone *= ((x >> 1) + (y >> 1)) % 3 === 0 ? .55 : .93 // mesh back
+      if (peaked && Math.abs(u - back) < .04 && v < .12) tone *= .8 // back strap
       if (kind === 'bucket' && (Math.abs(v - .55) < .01 || Math.abs(v - .6) < .01)) tone *= .82
+      if (kind === 'bell' && v < .12) tone *= .9 // band
       if (v > .67) tone *= .85 // button / crown top
       return tone
     }
-    let tone = baseShade('twill', x, y) * .98
+    let tone = baseShade(kind === 'bell' ? 'fleece' : 'twill', x, y) * .98
     const r = (v - .72) / .28
-    const rows = kind === 'bucket' ? [.12, .26, .4, .54, .68, .82] : [.2, .32, .44, .56]
+    const rows = kind === 'bucket' ? [.12, .26, .4, .54, .68, .82] : kind === 'bell' ? [.5] : [.2, .32, .44, .56]
     for (const row of rows) if (Math.abs(r - row) < .02) tone *= .8
     if (r > .95) tone *= .86
     return tone

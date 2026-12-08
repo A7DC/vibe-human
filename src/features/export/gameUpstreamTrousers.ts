@@ -77,20 +77,21 @@ export function fitTrouserWaistPins(mesh: ClothSimMesh, collider: MeshSurfaceCol
   return records
 }
 
-export async function authorUpstreamTrousers(root: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.SkinnedMesh, options: { renderSubdivisions?: number; outline?: TrouserOutline; maxAuthoringMs?: number; underLayers?: THREE.SkinnedMesh[] } = {}) {
+export async function authorUpstreamTrousers(root: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.SkinnedMesh, options: { renderSubdivisions?: number; outline?: TrouserOutline; maxAuthoringMs?: number; underLayers?: THREE.SkinnedMesh[]; quality?: 'high' | 'ultra' } = {}) {
+  const quality = options.quality ?? 'high'
   const maxAuthoringMs = options.maxAuthoringMs ?? 20000
   if (!Number.isFinite(maxAuthoringMs) || maxAuthoringMs < 20000 || maxAuthoringMs > 600000) throw new Error('Trouser authoring budget must be between 20 and 600 seconds')
   const started = performance.now()
   const saved = { scale: root.scale.clone(), quaternion: root.quaternion.clone(), position: root.position.clone(), modelPosition: root.children[0].position.clone() }
   const document = createGameTrouserDocument(options.outline)
-  const result = compileGarmentRuntime(document, { quality: 'high', seamSamples: 18, renderSubdivisions: options.renderSubdivisions ?? 12 })
+  const result = compileGarmentRuntime(document, { quality, seamSamples: 18, renderSubdivisions: options.renderSubdivisions ?? 12 })
   if (result.issues.some(issue => issue.severity === 'error')) throw new Error(JSON.stringify(result.issues))
   const runtime = result.value, mesh = runtime.simMesh
   const entries = runtime.renderPanels.map(createRenderPanelEntry)
   applyDocumentPlacements(mesh, document); refreshSeamPlacementRest(mesh)
   const panelDamping = Object.values(document.panels).map(panel => panel.damping).filter((value): value is number => Number.isFinite(value))
-  const damping = panelDamping.length ? panelDamping.reduce((sum, value) => sum + value, 0) / panelDamping.length : SOLVER_PRESETS.high.damping
-  const solver = new XPBDClothSolver(mesh, { ...SOLVER_PRESETS.high, damping, gravityDelayTime: SOLVER_PRESETS.high.sewingTime })
+  const damping = panelDamping.length ? panelDamping.reduce((sum, value) => sum + value, 0) / panelDamping.length : SOLVER_PRESETS[quality].damping
+  const solver = new XPBDClothSolver(mesh, { ...SOLVER_PRESETS[quality], damping, gravityDelayTime: SOLVER_PRESETS[quality].sewingTime })
   let output: THREE.BufferGeometry | undefined
   let report: Record<string, unknown>
   try {

@@ -1,3 +1,4 @@
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import * as THREE from 'three/webgpu'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
@@ -25,6 +26,11 @@ type GarmentBinding = { slot: GarmentSlot; meshes: string[]; hides: string[]; ti
 const params = new URLSearchParams(location.search)
 const only = params.get('only')?.split(',').filter(Boolean)
 const budget = Math.min(600000, Math.max(20000, Number(params.get('budget')) || 240000))
+// Player close-up export: a finer render embedding (and optionally the ultra solver) for the same patterns.
+const detail = Math.min(40, Math.max(6, Number(params.get('detail')) || 12))
+const quality = params.get('quality') === 'ultra' ? 'ultra' as const : 'high' as const
+// Player close-ups cut closer: 0 keeps each top's authored ease, 1 removes it.
+const fit = Math.min(1, Math.max(0, Number(params.get('fit')) || 0))
 const want = (id: string) => !only || only.some(prefix => id.startsWith(prefix))
 const statusLine = (text: string) => { document.querySelector('#status')!.textContent = text; console.info('NPC_STAGE', text) }
 
@@ -76,7 +82,7 @@ async function build() {
   const needTops = NPC_TOPS.some(spec => want(spec.id))
   for (const spec of NPC_BOTTOMS) {
     if (!want(spec.id) && !(needTops && spec.id === 'bot-002-straight-jeans')) continue
-    const authored = await timed(spec.id, () => authorUpstreamTrousers(root, body, head, { outline: spec.outline, renderSubdivisions: 12, underLayers: shoeLayers, maxAuthoringMs: budget }))
+    const authored = await timed(spec.id, () => authorUpstreamTrousers(root, body, head, { outline: spec.outline, renderSubdivisions: detail, quality, underLayers: shoeLayers, maxAuthoringMs: budget }))
     reports[spec.id] = authored.report
     const document = createGameTrouserDocument(spec.outline)
     const fabric = paintTrouserFabric(authored.geometry, document.panels, spec.fabric, `NPC-${spec.id}`)
@@ -104,16 +110,28 @@ async function build() {
     let drape = spec.sharesGeometryWith ? drapes.get(spec.sharesGeometryWith) : undefined
     if (spec.sharesGeometryWith && !drape) throw new Error(`${spec.id} shares geometry with ${spec.sharesGeometryWith}, which was not authored`)
     if (!drape) {
-      const authored = await timed(spec.id, () => authorUpstreamDemo(root, body, head, { fitToTorso: true, liftSleeves: true, casualEase: true, variant: spec.variant, pattern: spec.pattern, underLayers: [straightJeans!], renderSubdivisions: 12, maxAuthoringMs: budget }))
+      // A closer cut (fit) can leave a hooded top's collar too wide for its hood: that top keeps its authored cut.
+      const author = async (cut: number) => {
+        const authored = await timed(spec.id, () => authorUpstreamDemo(root, body, head, { fitToTorso: true, liftSleeves: true, casualEase: true, variant: spec.variant, pattern: spec.pattern, underLayers: [straightJeans!], renderSubdivisions: detail, quality, fit: cut, maxAuthoringMs: budget }))
+        let hood: THREE.BufferGeometry | undefined
+        if (spec.hood) {
+          const probe = skinnedPart(body, `${spec.id}-hood-probe`, authored.geometry, new THREE.MeshStandardMaterial())
+          try {
+            const fitted = await timed(`${spec.id}-hood`, () => authorUpstreamHood(root, body, head, probe, [], { maxAuthoringMs: budget }))
+            reports[`${spec.id}-hood`] = fitted.report; hood = fitted.geometry
+          } finally { (probe.material as THREE.Material).dispose() }
+        }
+        return { authored, hood }
+      }
+      let result: Awaited<ReturnType<typeof author>>
+      try { result = await author(fit) } catch (error) {
+        if (!fit || !spec.hood) throw error
+        statusLine(`${spec.id}: authored cut (${String(error).slice(0, 80)})`)
+        result = await author(0)
+      }
+      const { authored, hood } = result
       reports[spec.id] = authored.report
       const panels = authored.report.placements as Record<string, PatternPanel>
-      let hood: THREE.BufferGeometry | undefined
-      if (spec.hood) {
-        const probe = skinnedPart(body, `${spec.id}-hood-probe`, authored.geometry, new THREE.MeshStandardMaterial())
-        const fitted = await timed(`${spec.id}-hood`, () => authorUpstreamHood(root, body, head, probe, [], { maxAuthoringMs: budget }))
-        reports[`${spec.id}-hood`] = fitted.report; hood = fitted.geometry
-        ;(probe.material as THREE.Material).dispose()
-      }
       if (spec.puff) puffGarment(authored.geometry, spec.puff, arm)
       packTopAtlas(authored.geometry)
       drape = { geometry: authored.geometry, hood, panels }
@@ -161,7 +179,8 @@ async function build() {
     const mesh = bindFittedGarment(head, built.geometry, name, material(`${name}-main`, paintHat(spec.kind, name), spec.roughness), 8)
     built.geometry.dispose()
     add(mesh, `Head-fitted ${spec.kind} dome (rays to the actual head surface + clearance)`)
-    bindings[spec.id] = { slot: 'hat', meshes: [name], hides: hairMeshes, tint: { [`${name}-main`]: 'main' } }
+    // An open-crown visor keeps the scalp-tight base layer; every other hat hides the whole groom.
+    bindings[spec.id] = { slot: 'hat', meshes: [name], hides: spec.kind === 'visor' ? hairMeshes.filter(mesh => !/-base$/.test(mesh)) : hairMeshes, tint: { [`${name}-main`]: 'main' } }
   }
 
   statusLine('finalize…')
@@ -202,7 +221,26 @@ async function build() {
     garments: bindings,
   }
   const metrics = { ...prepared.metrics, bytes: binary.byteLength, exportMs: Math.round(performance.now() - started), timings, perGarment, garmentMeshes: garments.length, bodyRegions: [...regionNames], groom: groom.stats, hats: hatMetrics, droppedMorphs: [...new Set([...pruned.values()].flatMap(entry => entry.dropped))], budgetMs: budget, only: only ?? null }
-  const result = { binary, manifest, authoringReport: reports, metrics }
+  // Player close-up files: one GLB per sewn garment (its meshes and the armature only),
+  // loaded by the game when the player wears that piece.
+  const splits: Record<string, ArrayBuffer> = {}
+  if (params.get('split')) {
+    const all: THREE.Mesh[] = []
+    root.traverse(object => { if ((object as THREE.Mesh).isMesh) all.push(object as THREE.Mesh) })
+    for (const [id, binding] of Object.entries(bindings)) {
+      if (binding.slot === 'shoes' || binding.slot === 'hat') continue
+      const keep = new Set(binding.meshes)
+      const detached = all.filter(mesh => !keep.has(mesh.name)).map(mesh => ({ mesh, parent: mesh.parent! }))
+      for (const { mesh } of detached) mesh.removeFromParent()
+      try {
+        statusLine(`split ${id}…`)
+        const part = await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: false, trs: true, animations: [], maxTextureSize: 512 })
+        if (!(part instanceof ArrayBuffer)) throw new Error(`Expected binary GLB for ${id}`)
+        splits[id] = part
+      } finally { for (const { mesh, parent } of detached) parent.add(mesh) }
+    }
+  }
+  const result = { binary, manifest, authoringReport: reports, metrics, splits }
   Object.assign(window, { gameExport: result })
   statusLine(JSON.stringify({ bytes: binary.byteLength, exportMs: metrics.exportMs, garments: Object.keys(bindings).length }))
   for (const [label, id, filename, blob] of [

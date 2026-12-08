@@ -443,8 +443,8 @@ function buildCleanTrainers(body: THREE.SkinnedMesh, upperName: string, soleName
 export function buildGameStarterGarments(body: THREE.SkinnedMesh): StarterGarmentExport {
   const geometry = body.geometry, position = geometry.getAttribute('position')
   if (!body.skeleton?.bones.length || !geometry.getAttribute('skinIndex') || !geometry.getAttribute('skinWeight')) throw new Error('Starter garments require the approved skinned body')
-  geometry.computeBoundingBox()
-  const bounds = geometry.boundingBox!
+  // Rest pose only: computeBoundingBox also spans the morph targets (fat/muscle reach past these limits).
+  const bounds = new THREE.Box3().setFromBufferAttribute(position as THREE.BufferAttribute)
   if (bounds.max.y < 2.8 || bounds.max.y > 3.05 || bounds.min.x > -1.5 || bounds.max.x < 1.5) throw new Error('Starter garment authoring expects native human5 T-pose body coordinates')
   const template = createDemoGarment(), panel = template.patterns['torso-front']
   // Preserve the upstream shoulder:sleeve proportion; fit it to this body's torso width.

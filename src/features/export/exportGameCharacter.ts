@@ -5,6 +5,8 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 /** Separate game path: session exports remain posed/static; this retains the live rig. */
 export const GAME_MORPHS = [
   'id.body.global.mass.neg', 'id.body.global.mass.pos',
+  // Fitness (the game's San Andreas-style fat and muscle stats): body and garment correctives.
+  'id.body.global.fat.pos', 'id.body.global.muscle.pos',
   'id.skull.lowerJaw.width.neg', 'id.skull.lowerJaw.width.pos',
 ] as const
 

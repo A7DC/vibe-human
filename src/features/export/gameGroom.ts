@@ -9,14 +9,19 @@ import type { GroomAsset, Vec3Tuple } from '../groom/core/types'
 export type GameGroomExport = {
   meshes: THREE.SkinnedMesh[]
   controls: {
-    hair: { choices: Record<'crop' | 'shaved' | 'sidepart', string[]> }
-    facialHair: { choices: Record<'none' | 'stubble' | 'beard', string[]> }
+    hair: { choices: Record<HairStyle, string[]> }
+    facialHair: { choices: Record<FacialStyle, string[]> }
     hairColour: { material: string; materials: string[] }
   }
   stats: { source: string; meshes: number; triangles: number; guides: number; strands: number; cards: number }
 }
 
-type Style = 'shaved' | 'crop' | 'sidepart' | 'stubble' | 'beard'
+/** Barber's cuts (sculpted scalp shells, the reference's solid-hair look) beside the original crop/sidepart. */
+export const SCULPTED_CUTS = ['buzz', 'fade', 'curtains', 'slick', 'spiky', 'mohawk', 'afro', 'hightop', 'cornrows'] as const
+export const SCULPTED_FACIAL = ['goatee', 'moustache'] as const
+export type HairStyle = 'crop' | 'shaved' | 'sidepart' | typeof SCULPTED_CUTS[number]
+export type FacialStyle = 'none' | 'stubble' | 'beard' | typeof SCULPTED_FACIAL[number]
+type Style = 'shaved' | 'crop' | 'sidepart' | 'stubble' | 'beard' | typeof SCULPTED_CUTS[number] | typeof SCULPTED_FACIAL[number]
 type Face = { id: number; vertices: number[]; center: THREE.Vector3; normal: THREE.Vector3 }
 
 /** Position clustering is offline authoring: all resulting vertices are rebound
@@ -89,8 +94,9 @@ function compactCards(source: THREE.BufferGeometry, count: number) {
 export function buildGameGroom(head: THREE.SkinnedMesh): GameGroomExport {
   const source = head.geometry, position = source.getAttribute('position'), index = source.index
   if (!head.skeleton || !source.getAttribute('skinWeight')) throw new Error('Game groom requires the native skinned head')
-  source.computeBoundingBox()
-  if (source.boundingBox!.max.y < 3.35 || source.boundingBox!.max.y > 3.65) throw new Error('Game groom expects unscaled native human5 head geometry')
+  // Rest pose only (computeBoundingBox would span the morph targets too).
+  const headBounds = new THREE.Box3().setFromBufferAttribute(position as THREE.BufferAttribute)
+  if (headBounds.max.y < 3.35 || headBounds.max.y > 3.65) throw new Error('Game groom expects unscaled native human5 head geometry')
   if (!source.getAttribute('normal')) source.computeVertexNormals()
   const normal = source.getAttribute('normal')
   const faces: Face[] = []
@@ -153,9 +159,13 @@ export function buildGameGroom(head: THREE.SkinnedMesh): GameGroomExport {
   const beardTexture=new THREE.CanvasTexture(beardCanvas);beardTexture.colorSpace=THREE.SRGBColorSpace
   beardTexture.magFilter=THREE.LinearFilter;beardTexture.minFilter=THREE.LinearMipmapLinearFilter
   const beardMaterial = new THREE.MeshStandardMaterial({name:'GameBeard',color:0x30251e,roughness:1,side:THREE.DoubleSide,transparent:true,opacity:.82,depthWrite:false,map:beardTexture})
+  // Sculpted cuts fade out over their last centimetre (vertex alpha): a soft hairline, not the head mesh's stepped edge.
+  const sculptMaterial = new THREE.MeshStandardMaterial({name:'GameHairSculpt',color:0x30251e,roughness:.82,side:THREE.DoubleSide,map:strandTexture(),vertexColors:true,transparent:true})
+  // Clipper-short hair: the scalp shows through (buzz cut, the sides of a fade).
+  const buzzMaterial = new THREE.MeshStandardMaterial({name:'GameBuzz',color:0x30251e,roughness:1,side:THREE.DoubleSide,map:strandTexture(),vertexColors:true,transparent:true,opacity:.62,depthWrite:false})
   const cardMaterial = new THREE.MeshStandardMaterial({name:'GameHairCards',color:0x30251e,roughness:1,side:THREE.DoubleSide,alphaTest:.38})
   const meshes: THREE.SkinnedMesh[] = []
-  const choices: Record<Style,string[]> = {shaved:[],crop:[],sidepart:[],stubble:[],beard:[]}
+  const choices = Object.fromEntries(['shaved','crop','sidepart','stubble','beard',...SCULPTED_CUTS,...SCULPTED_FACIAL].map(style=>[style,[] as string[]])) as Record<Style,string[]>
   const stats = {source:'upstream scalp guides → strandGeneration → hairCardBuilder; native-head skin/morph binding',meshes:0,triangles:0,guides:0,strands:0,cards:0}
   const add = (geometry: THREE.BufferGeometry, name: string, style: Style, material: THREE.Material, sourceVertices?: number[]) => {
     let mesh: THREE.SkinnedMesh
@@ -284,8 +294,188 @@ export function buildGameGroom(head: THREE.SkinnedMesh): GameGroomExport {
       add(compact.geometry,`groom-${style}-${region}-cards`,style,cardMaterial)
     }
   }
+  sculptCuts(head, faces, scalp, beard, add, sculptMaterial, buzzMaterial, beardMaterial)
   stats.meshes=meshes.length
-  return {meshes,controls:{hair:{choices:{crop:choices.crop,shaved:choices.shaved,sidepart:choices.sidepart}},
-    facialHair:{choices:{none:[],stubble:choices.stubble,beard:choices.beard}},
-    hairColour:{material:'GameHair',materials:['GameHairCards','GameStubble','GameBeard','GameSidepart']}},stats}
+  return {meshes,controls:{hair:{choices:{crop:choices.crop,shaved:choices.shaved,sidepart:choices.sidepart,...Object.fromEntries(SCULPTED_CUTS.map(cut=>[cut,choices[cut]]))} as Record<HairStyle,string[]>},
+    facialHair:{choices:{none:[],stubble:choices.stubble,beard:choices.beard,...Object.fromEntries(SCULPTED_FACIAL.map(cut=>[cut,choices[cut]]))} as Record<FacialStyle,string[]>},
+    hairColour:{material:'GameHair',materials:['GameHairCards','GameStubble','GameBeard','GameSidepart','GameHairSculpt','GameBuzz']}},stats}
+}
+
+
+/** Neutral strand grooves (tintable): fine lines along v with clumped light/dark bands. */
+function strandTexture() {
+  const size=256, canvas=document.createElement('canvas');canvas.width=canvas.height=size
+  const context=canvas.getContext('2d')!, pixels=context.createImageData(size,size)
+  const hash=(x:number,y:number)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)}
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++) {
+    // Strands run along v: columns vary, rows barely (long correlation reads as hair).
+    const clump=.5+.5*Math.sin((x/size)*Math.PI*2*18+hash(Math.floor(x/9),0)*6)
+    const strand=hash(x,Math.floor(y/40)), groove=Math.pow(clump,.7)
+    const value=Math.round(255*(.62+.26*groove+.12*strand)),i=(y*size+x)*4
+    pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=value;pixels.data[i+3]=255
+  }
+  context.putImageData(pixels,0,0)
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping
+  return texture
+}
+
+type Add = (geometry: THREE.BufferGeometry, name: string, style: Style, material: THREE.Material, sourceVertices?: number[]) => void
+type Sculpt = {
+  /** Faces of the scalp the cut covers. */
+  mask: (face: Face) => boolean
+  /** Outward offset (native units) at a scalp point; `crown` is 0 at the hairline band, 1 on top. */
+  offset: (p: THREE.Vector3, crown: number) => number
+  /** Extra displacement after the offset (sweeps, lifts). */
+  warp?: (p: THREE.Vector3, n: THREE.Vector3, crown: number) => void
+  /** Strand direction for the groove map: 'fall' (down from the crown), 'back' (front to back). */
+  flow: 'fall' | 'back'
+  /** How far in from the cut's edge the full offset is reached (soft hairline). */
+  taper: number
+}
+const smooth = THREE.MathUtils.smoothstep
+/** Periodic-ish 3D value noise for lumpy volume (afro curl clumps). */
+const lump = (p: THREE.Vector3, f: number) => Math.sin(p.x*f*1.7+Math.sin(p.y*f))*Math.sin(p.y*f*1.3+1.1)*Math.sin(p.z*f*1.9+Math.sin(p.x*f*.7))
+
+/**
+ * The barber's cuts: each a sculpted shell grown from the scalp (offset along
+ * the head normal, tapered at the hairline, warped for sweeps and lifts), with
+ * a tintable strand-groove map, plus spikes for the spiky and mohawk cuts.
+ * Facial cuts are subsets of the beard overlay.
+ */
+function sculptCuts(head: THREE.SkinnedMesh, faces: Face[], scalp: Face[], beard: Face[], add: Add, hairMaterial: THREE.Material, buzzMaterial: THREE.Material, beardMaterial: THREE.Material) {
+  const source=head.geometry, position=source.getAttribute('position'), normal=source.getAttribute('normal')
+  // A wider selection than the crop's for cuts that come down the forehead (curtains) or the neck (afro).
+  const wide=faces.filter(({center:p,normal:n})=>p.y>3.13+.16*THREE.MathUtils.smoothstep(p.z,-.07,.1)&&!(Math.abs(p.x)>.142&&p.y<3.285&&p.z>-.05&&p.z<.07)&&n.y>-.6)
+  // A smooth hairline for the sculpted cuts (the crop's scalp mask steps from the forehead line
+  // to the temples, leaving a gap and 'wings' on the forehead): high at the front, lower round
+  // the sides and back, clear of the ears.
+  const hairline = (p: THREE.Vector3) => 3.165 + .175 * smooth(p.z, -.07, .1) - .02 * smooth(Math.abs(p.x), .08, .15) * smooth(p.z, -.02, .08)
+  const clear = (p: THREE.Vector3) => !(Math.abs(p.x) > .135 && p.y < 3.30 && p.z > -.06 && p.z < .07)
+  const smoothScalp = faces.filter(({center:p,normal:n}) => p.y > hairline(p) && clear(p) && n.y > -.5)
+  const top=(face: Face)=>smoothScalp.includes(face)
+  const cuts: Record<typeof SCULPTED_CUTS[number], Sculpt & { faces?: Face[] }> = {
+    buzz: { mask: top, offset: () => .006, flow: 'fall', taper: .01 },
+    fade: { mask: (face) => top(face) && face.center.y > 3.355, offset: () => .03, flow: 'back', taper: .022,
+      warp: (p, _n, crown) => { p.y += .012 * crown * smooth(p.z, -.02, .1) } },
+    curtains: { faces: wide, mask: () => true, offset: (p, crown) => (.03 + .03 * crown) * (1 - .55 * Math.exp(-((p.x / .014) ** 2)) * smooth(p.z, .02, .12)), flow: 'fall', taper: .018,
+      warp: (p, _n, crown) => { if (p.z > .06) { p.y -= .03 * (1 - crown) * smooth(Math.abs(p.x), .015, .07); p.z += .012 * (1 - crown) } } },
+    slick: { mask: top, offset: (_p, crown) => .022 + .03 * crown, flow: 'back', taper: .014,
+      warp: (p, _n, crown) => { p.z -= .025 * crown; p.y += .025 * smooth(p.z, .02, .12) * crown } },
+    spiky: { mask: top, offset: (_p, crown) => .018 + .012 * crown, flow: 'fall', taper: .012 },
+    mohawk: { mask: top, offset: () => .006, flow: 'fall', taper: .01 },
+    afro: { faces: wide, mask: () => true, offset: (p, crown) => (.075 + .045 * crown) * (1 + .1 * lump(p, 70)), flow: 'fall', taper: .03 },
+    hightop: { mask: top, offset: (p) => .01 + .05 * smooth(p.y, 3.34, 3.42), flow: 'fall', taper: .012,
+      warp: (p, _n, crown) => { p.y += .09 * smooth(p.y, 3.36, 3.46) * crown; p.y = Math.min(p.y, 3.66) } },
+    cornrows: { mask: top, offset: (p) => .006 + .007 * Math.pow(Math.abs(Math.sin(p.x * 52)), .6), flow: 'back', taper: .01 },
+  }
+  for (const [cut, spec] of Object.entries(cuts) as [typeof SCULPTED_CUTS[number], typeof cuts[keyof typeof cuts]][]) {
+    const selected = (spec.faces ?? smoothScalp).filter(spec.mask)
+    const geometry = shellGeometry(selected, position, normal, spec)
+    add(geometry, `groom-${cut}-base`, cut, cut === 'buzz' ? buzzMaterial : hairMaterial)
+    // The fade's clipper-short sides and back under the longer top.
+    if (cut === 'fade') add(shellGeometry(smoothScalp, position, normal, { mask: () => true, offset: () => .005, flow: 'fall', taper: .01 }), `groom-fade-sides`, cut, buzzMaterial)
+    if (cut === 'spiky' || cut === 'mohawk') add(spikes(selected, position, normal, cut), `groom-${cut}-spikes`, cut, hairMaterial)
+  }
+  // Facial: subsets of the beard overlay (exact head vertices, as the beard).
+  const facial: Record<typeof SCULPTED_FACIAL[number], (p: THREE.Vector3) => boolean> = {
+    goatee: (p) => Math.abs(p.x) < .052 && (p.y < 3.075 || (p.y > 3.135 && p.y < 3.16 && Math.abs(p.x) < .06)),
+    moustache: (p) => p.y > 3.128 && p.y < 3.168 && Math.abs(p.x) < .066,
+  }
+  // The beard overlay leaves the upper lip clear; the moustache grows there, from the whole face.
+  const lip = faces.filter(({center:p,normal:n}) => p.z > .07 && n.z > .25 && p.y > 3.128 && p.y < 3.168 && Math.abs(p.x) < .062)
+  for (const [style, keep] of Object.entries(facial) as [typeof SCULPTED_FACIAL[number], (p: THREE.Vector3) => boolean][]) {
+    const selected = style === 'moustache' ? lip : beard.filter(face => keep(face.center))
+    const vertices: number[] = [], mapped = new Map<number, number>(), indices: number[] = [], points: number[] = [], normals: number[] = [], uv: number[] = []
+    for (const face of selected) for (const v of face.vertices) {
+      if (!mapped.has(v)) { mapped.set(v, vertices.length); vertices.push(v) }
+      indices.push(mapped.get(v)!)
+    }
+    for (const v of vertices) {
+      const p = new THREE.Vector3().fromBufferAttribute(position, v), n = new THREE.Vector3().fromBufferAttribute(normal, v)
+      points.push(...p.addScaledVector(n, .0045).toArray()); normals.push(...n.toArray())
+      uv.push((position.getX(v) + .18) / .36, (position.getY(v) - 2.97) / .23)
+    }
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3)); geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geometry.setIndex(indices)
+    if (selected.length) add(geometry, `groom-${style}-base`, style, beardMaterial, vertices)
+  }
+}
+
+/** A sculpted shell over `selected` scalp faces: offset along normals, tapered to the edge, warped, groove UVs. */
+function shellGeometry(selected: Face[], position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, normal: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, spec: Sculpt) {
+  const vertices: number[] = [], mapped = new Map<number, number>(), indices: number[] = []
+  for (const face of selected) for (const v of face.vertices) {
+    if (!mapped.has(v)) { mapped.set(v, vertices.length); vertices.push(v) }
+    indices.push(mapped.get(v)!)
+  }
+  // Edge vertices of the selection (edges used by one face): the hairline. The head mesh splits
+  // vertices along its texture seams, so edges are matched by position: a seam is not a hairline
+  // (counting it faded and flattened the hair in a band across the scalp).
+  const weldKey = (v: number) => { const i = vertices[v]; return `${Math.round(position.getX(i) * 1e4)},${Math.round(position.getY(i) * 1e4)},${Math.round(position.getZ(i) * 1e4)}` }
+  const welded = new Map<string, number>(), wid = vertices.map((_, v) => { const k = weldKey(v); if (!welded.has(k)) welded.set(k, v); return welded.get(k)! })
+  const uses = new Map<string, number>()
+  for (let i = 0; i < indices.length; i += 3) for (let k = 0; k < 3; k++) {
+    const a = wid[indices[i + k]], b = wid[indices[i + (k + 1) % 3]], key = a < b ? `${a}_${b}` : `${b}_${a}`
+    uses.set(key, (uses.get(key) ?? 0) + 1)
+  }
+  const edge: THREE.Vector3[] = []
+  for (const [key, count] of uses) if (count === 1) for (const v of key.split('_')) edge.push(new THREE.Vector3().fromBufferAttribute(position, vertices[Number(v)]))
+  const points: number[] = [], uv: number[] = [], colour: number[] = []
+  for (const v of vertices) {
+    const p = new THREE.Vector3().fromBufferAttribute(position, v), n = new THREE.Vector3().fromBufferAttribute(normal, v)
+    const crown = smooth(p.y, 3.31, 3.47)
+    let near = Infinity
+    for (const e of edge) near = Math.min(near, e.distanceToSquared(p))
+    const fade = smooth(Math.sqrt(near), 0, spec.taper)
+    colour.push(1, 1, 1, smooth(Math.sqrt(near), 0, .012))
+    const at = p.clone()
+    p.addScaledVector(n, .0035 + (spec.offset(at, crown) - .0035) * fade)
+    spec.warp?.(p, n, crown * fade)
+    points.push(...p.toArray())
+    // Grooves follow the flow: around-the-head longitude for falling hair, front-to-back for swept.
+    const centre = new THREE.Vector3(0, 3.3, -.01), d = at.clone().sub(centre)
+    if (spec.flow === 'fall') uv.push(Math.atan2(d.x, d.z) / (Math.PI * 2) * 6, d.y * 6)
+    else uv.push(d.x * 7, Math.atan2(d.z, d.y) / (Math.PI * 2) * 3)
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colour, 4))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+/** Clumped spikes: cones from scalp points, up and slightly back (spiky: all over the top; mohawk: a tall centre crest). */
+function spikes(selected: Face[], position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, normal: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, cut: 'spiky' | 'mohawk') {
+  const roots = selected.filter(face => cut === 'mohawk' ? Math.abs(face.center.x) < .03 && face.center.y > 3.3 : face.center.y > 3.33)
+  const step = Math.max(1, Math.floor(roots.length / (cut === 'mohawk' ? 22 : 40)))
+  const points: number[] = [], indices: number[] = [], uv: number[] = []
+  const sides = 6
+  for (let r = 0; r < roots.length; r += step) {
+    const face = roots[r], base = face.center.clone()
+    const n = face.normal.clone()
+    const length = cut === 'mohawk' ? .07 + .07 * smooth(base.y, 3.3, 3.46) : .035 + .03 * smooth(base.y, 3.33, 3.47)
+    const dir = cut === 'mohawk' ? n.clone().multiplyScalar(.5).add(new THREE.Vector3(0, .85, -.25)).normalize()
+      : n.clone().multiplyScalar(.75).add(new THREE.Vector3(0, .35, .12)).normalize()
+    const radius = cut === 'mohawk' ? .016 : .014
+    base.addScaledVector(n, cut === 'mohawk' ? .004 : .016)
+    const tangent = new THREE.Vector3(1, 0, 0).cross(dir).normalize(), bitangent = dir.clone().cross(tangent).normalize()
+    const start = points.length / 3
+    for (let i = 0; i < sides; i++) {
+      const a = i / sides * Math.PI * 2
+      points.push(...base.clone().addScaledVector(tangent, Math.cos(a) * radius).addScaledVector(bitangent, Math.sin(a) * radius).toArray())
+      uv.push(i / sides, 0)
+    }
+    points.push(...base.clone().addScaledVector(dir, length).toArray()); uv.push(.5, 1)
+    for (let i = 0; i < sides; i++) indices.push(start + i, start + (i + 1) % sides, start + sides)
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(points.length / 3 * 4).fill(1), 4))
+  geometry.setIndex(indices); geometry.computeVertexNormals()
+  return geometry
 }

@@ -18,6 +18,19 @@ const COLOURS: Record<string, { main: number; trim?: number; sole?: number }> = 
   'bot-001-baggy-jeans': { main: 0x34466e }, 'bot-002-straight-jeans': { main: 0x3a4a72 }, 'bot-003-tracksuit-bottoms': { main: 0x9a9da1, trim: 0x1d2440 }, 'bot-004-cargo-trousers': { main: 0x4a5236 }, 'bot-005-bootcut-jeans': { main: 0x2c3a5c },
   'sho-001-classic-trainer': { main: 0xf2f1ec, sole: 0xf0efe8 }, 'sho-002-runner': { main: 0xb8bcc2, sole: 0xe9e9e6 }, 'sho-003-skate-shoe': { main: 0x24262b, sole: 0xeeeae0 }, 'sho-004-high-top': { main: 0xeeeeea, sole: 0xe2dfd4 },
   'hat-001-cap': { main: 0x1c2233 }, 'hat-002-beanie': { main: 0x22252a }, 'hat-003-bucket': { main: 0x1f2740 },
+  // JB Sports range: one of each shop design so trims and colour blocks read in captures.
+  'out-005-shell-suit-jacket': { main: 0x1f6f78, trim: 0x4a2f6b }, 'out-006-funnel-track-top': { main: 0x1c1c1e, trim: 0xe6e4dd }, 'out-007-piped-track-jacket': { main: 0x1f2b45, trim: 0x982a2b },
+  'out-008-retro-track-top': { main: 0x5b1f2a, trim: 0xd6cdb5 }, 'out-009-cagoule': { main: 0xd4661f }, 'out-010-hooded-track-top': { main: 0x1c1c1e, trim: 0xe6e4dd },
+  'out-011-oversized-track-jacket': { main: 0xe6e4dd, trim: 0x28489a }, 'out-012-drill-top': { main: 0x1f2b45, trim: 0x8db0d4 },
+  'bot-006-shell-suit-bottoms': { main: 0x1f6f78, trim: 0x4a2f6b }, 'bot-007-open-hem-track-pants': { main: 0x1c1c1e, trim: 0xe6e4dd }, 'bot-008-popper-pants': { main: 0x28489a, trim: 0xe6e4dd },
+  'bot-009-slim-joggers': { main: 0x9b9b98 }, 'bot-010-baggy-joggers': { main: 0x1c1c1e, trim: 0xe6e4dd }, 'bot-011-drill-pants': { main: 0x1f2b45, trim: 0x8db0d4 },
+  'top-007-oversized-hoodie': { main: 0x4a5032 }, 'top-008-two-tone-hoodie': { main: 0x1f2b45, trim: 0x9b9b98 }, 'top-009-hoop-hoodie': { main: 0x9b9b98, trim: 0x1f2b45 },
+  'top-010-quarter-zip-sweat': { main: 0xb4a888 }, 'top-011-cropped-hoodie': { main: 0x8db0d4 }, 'top-012-polar-zip-hoodie': { main: 0x28489a }, 'top-013-raglan-hoodie': { main: 0x9b9b98, trim: 0x1c1c1e },
+  'sho-005-bubble-runner': { main: 0xb9bab6, sole: 0xe6e4dd }, 'sho-006-terrace-trainer': { main: 0x28489a, sole: 0xb98a52 }, 'sho-007-work-boot': { main: 0xa98352, sole: 0x4a3428 },
+  'sho-008-court-classic': { main: 0xe6e4dd, sole: 0xb98a52 }, 'sho-009-plimsoll': { main: 0x1f2b45, sole: 0xe6e4dd }, 'sho-010-trail-runner': { main: 0x3b3c40, sole: 0xd4661f },
+  'sho-011-tech-runner': { main: 0x1c1c1e, sole: 0xe6e4dd }, 'sho-012-basketball-mid': { main: 0xe6e4dd, sole: 0x982a2b }, 'sho-013-chunky-skate': { main: 0x9b9b98, sole: 0xb98a52 },
+  'hat-004-flat-peak': { main: 0x1c1c1e }, 'hat-005-reversed-cap': { main: 0x982a2b }, 'hat-006-visor': { main: 0xe6e4dd }, 'hat-007-bobble-hat': { main: 0x5b1f2a },
+  'hat-008-fisherman-beanie': { main: 0xd4661f }, 'hat-009-bell-hat': { main: 0xd6cdb5 }, 'hat-010-camp-cap': { main: 0x4a5032 }, 'hat-011-trucker-cap': { main: 0x28489a },
 }
 
 async function main() {

@@ -16,7 +16,7 @@ export type TintSlot = 'main' | 'trim' | 'sole'
 
 /** Greyscale construction detail painted in pattern space (native units). */
 export type TopFabric = {
-  base: 'cotton' | 'pique' | 'fleece' | 'nylon' | 'tricot' | 'twill' | 'polar'
+  base: 'cotton' | 'pique' | 'fleece' | 'nylon' | 'tricot' | 'twill' | 'polar' | 'shell'
   /** Rib knit band widths (native units) at the neck, cuffs and hem. */
   rib?: { neck?: number; cuff?: number; hem?: number }
   /** Twin-needle turned hems (tee style) on hem and cuff. */
@@ -24,11 +24,35 @@ export type TopFabric = {
   zip?: 'full' | 'quarter'
   /** Polo placket with buttons. */
   placket?: boolean
+  /** Button-through front: a placket from collar to hem with buttons down it. */
+  buttons?: 'full'
   pouch?: 'kangaroo' | 'split'
   /** Horizontal quilted channel spacing (native units), puffer. */
   quilt?: number
   /** Contrast details exported as a separate alpha-masked overlay mesh tinted 'trim'. */
-  trim?: { sleeveStripes?: boolean; chestBand?: boolean; collarTipping?: boolean }
+  trim?: {
+    sleeveStripes?: boolean; chestBand?: boolean; collarTipping?: boolean
+    /** Chest band continued round the sleeves (a hoop). */
+    hoop?: boolean
+    /** Contrast yoke over chest and shoulders: depth below the shoulder point (native). */
+    yoke?: number
+    /** Whole sleeves in the contrast colour. */
+    sleevePanels?: boolean
+    /** Raglan: sleeves plus the diagonal from neck to underarm in the contrast colour. */
+    raglan?: boolean
+    /** Thin piping along the shoulder and the top of the sleeve. */
+    piping?: boolean
+    /** Contrast side panels down the side seams and under the sleeves. */
+    sidePanels?: boolean
+    /** Contrast band above the hem (native width). */
+    hemBand?: number
+    /** Shell-suit colour block: a diagonal across the upper torso plus the left sleeve. */
+    diagonal?: boolean
+    /** Bowling-shirt front: a contrast band down each side of the front, shoulder to hem. */
+    bowling?: boolean
+    /** Contrast cuff band on short sleeves (native width). */
+    sleeveBand?: number
+  }
   /** Chest welt / patch pocket. */
   chestPocket?: boolean
   /** Side slash/welt pockets at the hips. */
@@ -57,13 +81,23 @@ export type TopSpec = {
 }
 
 export type TrouserFabric = {
-  base: 'denim' | 'jersey' | 'twill'
+  base: 'denim' | 'jersey' | 'twill' | 'tricot' | 'shell' | 'fleece'
   /** Rib cuff band at the hem (native units). */
   cuffRib?: number
   /** Denim fade on thighs/knees. */
   fade?: boolean
   /** Side stripe overlay (tinted 'trim'). */
   sideStripe?: boolean
+  /** Thin side piping (tinted 'trim'). */
+  piping?: boolean
+  /** Two thin parallel side stripes (tinted 'trim'). */
+  twinStripe?: boolean
+  /** Wide contrast panel down the outer leg (tinted 'trim'). */
+  sidePanel?: boolean
+  /** Press studs down the side stripe (tear-away / popper pants). */
+  poppers?: boolean
+  /** Zipped ankle vents on the outer seam. */
+  zipAnkle?: boolean
   /** Cargo bellows pockets overlay on the outer thigh (tinted 'main'). */
   cargoPockets?: boolean
   /** Elastic waist instead of belt loops/fly. */
@@ -71,11 +105,15 @@ export type TrouserFabric = {
 }
 export type TrouserSpec = { id: string; name: string; outline: TrouserOutline; fabric: TrouserFabric; roughness: number }
 
-export type ShoeStyle = 'classic' | 'runner' | 'skate' | 'hightop'
+export type ShoeStyle = 'classic' | 'runner' | 'skate' | 'hightop' | 'bubble' | 'terrace' | 'boot' | 'court' | 'plimsoll' | 'trail' | 'tech' | 'basketball' | 'chunkyskate'
 export type ShoeSpec = { id: string; name: string; style: ShoeStyle; shape: FootwearShape; roughness: number }
 
+/** cap/flatpeak/trucker/camp/visor carry a front peak (reversed: at the back);
+ * bobble is a beanie with a pompom; bell is a rounded crown with a short
+ * downturned brim. */
+export type HatKind = 'cap' | 'beanie' | 'bucket' | 'flatpeak' | 'reversed' | 'visor' | 'bobble' | 'bell' | 'camp' | 'trucker'
 export type HatSpec = {
-  id: string; name: string; kind: 'cap' | 'beanie' | 'bucket'
+  id: string; name: string; kind: HatKind
   /** Lower edge heights (native) at the front, sides and back. */
   cut: { front: number; side: number; back: number }
   /** Clearance from the head surface at the edge and at the crown. */
@@ -121,6 +159,81 @@ export const NPC_TOPS: TopSpec[] = [
     pattern: { ease: { hemDrop: .14, hemX: 1.45, underarmX: 1.45, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .045, opening: .33, torsoEase: 1.12 }, gravityDelay: true },
     fabric: { base: 'polar', zip: 'quarter', rib: { cuff: .03, hem: .035 }, chestPocket: true },
     collar: { profile: [[0, 0], [.014, .05], [.012, .10], [.0, .118], [-.012, .105]], texture: 'fleece' } },
+  // ---- JB Sports range (2001 London sportswear): tracksuit tops ----
+  { id: 'out-005-shell-suit-jacket', slot: 'outer', name: 'Shell-suit jacket', variant: 'jacket', longSleeves: true, roughness: .45,
+    pattern: { ease: { hemDrop: .12, hemX: 1.55, underarmX: 1.55, shoulderX: 1.14 }, shape: { shoulderOut: .05 }, sleeve: { endX: 1.47, lift: .05, opening: .38, torsoEase: 1.16 }, gravityDelay: true },
+    fabric: { base: 'shell', zip: 'full', rib: { cuff: .045, hem: .055 }, trim: { diagonal: true } },
+    collar: { profile: [[0, 0], [.012, .04], [.012, .075], [0, .085]], texture: 'plain' } },
+  { id: 'out-006-funnel-track-top', slot: 'outer', name: 'Funnel-neck track top', variant: 'jacket', longSleeves: true, roughness: .55,
+    pattern: { ease: { hemDrop: .12, hemX: 1.38, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .045, opening: .32, torsoEase: 1.10 }, gravityDelay: true },
+    fabric: { base: 'tricot', zip: 'quarter', rib: { cuff: .04, hem: .045 }, trim: { piping: true } },
+    collar: { profile: [[0, 0], [.01, .05], [.012, .10], [.008, .13], [-.004, .135]], texture: 'rib' } },
+  { id: 'out-007-piped-track-jacket', slot: 'outer', name: 'Piped track jacket', variant: 'jacket', longSleeves: true, roughness: .5,
+    pattern: { ease: { hemDrop: .08, hemX: 1.36, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .045, opening: .31, torsoEase: 1.10 }, gravityDelay: true },
+    fabric: { base: 'tricot', zip: 'full', rib: { cuff: .035, hem: .04 }, trim: { piping: true, collarTipping: true } },
+    collar: { profile: [[0, 0], [.012, .045], [.014, .085], [.004, .098], [-.006, .088]], texture: 'rib' } },
+  { id: 'out-008-retro-track-top', slot: 'outer', name: 'Retro two-tone track top', variant: 'jacket', longSleeves: true, roughness: .55,
+    pattern: { ease: { hemDrop: .10, hemX: 1.42, underarmX: 1.46, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .045, opening: .34, torsoEase: 1.12 }, gravityDelay: true },
+    fabric: { base: 'tricot', zip: 'full', rib: { cuff: .05, hem: .06 }, trim: { yoke: .36, sleevePanels: true } },
+    collar: { profile: [[0, 0], [.012, .045], [.014, .085], [.004, .098], [-.006, .088]], texture: 'rib' } },
+  { id: 'out-009-cagoule', slot: 'outer', name: 'Overhead cagoule', variant: 'jacket', longSleeves: true, roughness: .4, hood: true,
+    pattern: { ease: { hemDrop: .24, hemX: 1.60, underarmX: 1.55, shoulderX: 1.14 }, shape: { shoulderOut: .06 }, sleeve: { endX: 1.47, lift: .05, opening: .38, torsoEase: 1.18 }, gravityDelay: true },
+    fabric: { base: 'shell', zip: 'quarter', pouch: 'kangaroo', rib: { cuff: .025 } } },
+  { id: 'out-010-hooded-track-top', slot: 'outer', name: 'Hooded track top', variant: 'jacket', longSleeves: true, roughness: .55, hood: true,
+    pattern: { ease: { hemDrop: .12, hemX: 1.44, underarmX: 1.46, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .05, opening: .34, torsoEase: 1.14 }, gravityDelay: true },
+    fabric: { base: 'tricot', zip: 'full', rib: { cuff: .045, hem: .05 }, trim: { sleeveStripes: true } } },
+  { id: 'out-011-oversized-track-jacket', slot: 'outer', name: 'Oversized track jacket', variant: 'jacket', longSleeves: true, roughness: .55,
+    pattern: { ease: { hemDrop: .18, hemX: 1.62, underarmX: 1.58, shoulderX: 1.12 }, shape: { shoulderOut: .12, underarmDown: .06 }, sleeve: { endX: 1.47, lift: .05, opening: .40, torsoEase: 1.18 }, gravityDelay: true },
+    fabric: { base: 'tricot', zip: 'full', rib: { cuff: .05, hem: .06 }, trim: { sleeveStripes: true, sidePanels: true } },
+    collar: { profile: [[0, 0], [.012, .045], [.014, .085], [.004, .098], [-.006, .088]], texture: 'rib' } },
+  { id: 'out-012-drill-top', slot: 'outer', name: 'Quarter-zip drill top', variant: 'jacket', longSleeves: true, roughness: .5,
+    pattern: { ease: { hemDrop: .08, hemX: 1.32, underarmX: 1.40, shoulderX: 1.06 }, sleeve: { endX: 1.47, lift: .04, opening: .30, torsoEase: 1.08 }, gravityDelay: true },
+    fabric: { base: 'tricot', zip: 'quarter', rib: { cuff: .03, hem: .035 }, trim: { raglan: true } },
+    collar: { profile: [[0, 0], [.01, .045], [.011, .085], [.002, .1], [-.006, .094]], texture: 'rib' } },
+  // ---- Hoodies ----
+  { id: 'top-007-oversized-hoodie', slot: 'top', name: 'Oversized hoodie', variant: 'hoodie', longSleeves: true, roughness: .97, hood: true,
+    pattern: { ease: { hemDrop: .32, hemX: 1.66, underarmX: 1.60, shoulderX: 1.12 }, shape: { shoulderOut: .14, underarmDown: .08 }, sleeve: { endX: 1.47, lift: .05, opening: .40, torsoEase: 1.18 }, gravityDelay: true },
+    fabric: { base: 'fleece', rib: { cuff: .06, hem: .07 }, pouch: 'kangaroo' } },
+  { id: 'top-008-two-tone-hoodie', slot: 'top', name: 'Two-tone hoodie', variant: 'hoodie', longSleeves: true, roughness: .97, hood: true,
+    pattern: { ease: { hemDrop: .20, hemX: 1.46, underarmX: 1.44, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .05, opening: .35, torsoEase: 1.14 }, gravityDelay: true },
+    fabric: { base: 'fleece', rib: { cuff: .05, hem: .06 }, pouch: 'kangaroo', trim: { yoke: .36 } } },
+  { id: 'top-009-hoop-hoodie', slot: 'top', name: 'Chest-hoop hoodie', variant: 'hoodie', longSleeves: true, roughness: .97, hood: true,
+    pattern: { ease: { hemDrop: .24, hemX: 1.54, underarmX: 1.48, shoulderX: 1.12 }, sleeve: { endX: 1.47, lift: .05, opening: .36, torsoEase: 1.16 }, gravityDelay: true },
+    fabric: { base: 'fleece', rib: { cuff: .05, hem: .07 }, pouch: 'kangaroo', trim: { hoop: true } } },
+  { id: 'top-010-quarter-zip-sweat', slot: 'top', name: 'Quarter-zip sweat', variant: 'hoodie', longSleeves: true, roughness: .97,
+    pattern: { ease: { hemDrop: .16, hemX: 1.38, underarmX: 1.42, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .04, opening: .32, torsoEase: 1.08 }, gravityDelay: true },
+    fabric: { base: 'fleece', zip: 'quarter', rib: { cuff: .055, hem: .07 } },
+    collar: { profile: [[0, 0], [.012, .05], [.013, .1], [.004, .12], [-.008, .112]], texture: 'rib' } },
+  { id: 'top-011-cropped-hoodie', slot: 'top', name: 'Boxy cropped hoodie', variant: 'hoodie', longSleeves: true, roughness: .97, hood: true,
+    pattern: { ease: { hemDrop: .04, hemX: 1.62, underarmX: 1.52, shoulderX: 1.12 }, sleeve: { endX: 1.47, lift: .05, opening: .37, torsoEase: 1.16 }, gravityDelay: true },
+    fabric: { base: 'fleece', rib: { cuff: .05, hem: .08 }, pouch: 'kangaroo' } },
+  { id: 'top-012-polar-zip-hoodie', slot: 'top', name: 'Polar fleece zip hoodie', variant: 'hoodie', longSleeves: true, roughness: .99, hood: true,
+    pattern: { ease: { hemDrop: .18, hemX: 1.48, underarmX: 1.46, shoulderX: 1.12 }, sleeve: { endX: 1.47, lift: .05, opening: .35, torsoEase: 1.14 }, gravityDelay: true },
+    fabric: { base: 'polar', zip: 'full', rib: { cuff: .035, hem: .04 }, pouch: 'split' } },
+  { id: 'top-013-raglan-hoodie', slot: 'top', name: 'Raglan hoodie', variant: 'hoodie', longSleeves: true, roughness: .97, hood: true,
+    pattern: { ease: { hemDrop: .22, hemX: 1.50, underarmX: 1.46, shoulderX: 1.12 }, sleeve: { endX: 1.47, lift: .05, opening: .36, torsoEase: 1.16 }, gravityDelay: true },
+    fabric: { base: 'fleece', rib: { cuff: .05, hem: .06 }, pouch: 'kangaroo', trim: { raglan: true } } },
+  // ---- Darts shirts (player range, December 2026): loose short-sleeved match shirts ----
+  // Sublimated polyester match shirt: long loose body, wide sleeves to above the elbow.
+  { id: 'top-014-darts-shirt', slot: 'top', name: 'Darts match shirt', variant: 'tshirt', longSleeves: false, roughness: .7,
+    pattern: { ease: { hemDrop: .26, hemX: 1.56, underarmX: 1.50, shoulderX: 1.10 }, shape: { shoulderOut: .05, underarmDown: .04 }, sleeve: { endX: 1.02, lift: .02, opening: .42, torsoEase: 1 }, gravityDelay: true },
+    fabric: { base: 'tricot', turnedHem: true, placket: true, trim: { sidePanels: true, collarTipping: true } },
+    collar: { profile: [[0, 0], [.004, .028], [.0, .052], [.022, .062], [.05, .045], [.075, .02], [.095, -.004]], conformFrom: 4, frontGap: .1, pointLength: 1.35, texture: 'rib' } },
+  // Modern pro cut: zip neck with a stand collar, raglan panels, slimmer sleeves.
+  { id: 'top-015-darts-zip-shirt', slot: 'top', name: 'Zip-neck darts shirt', variant: 'tshirt', longSleeves: false, roughness: .65,
+    pattern: { ease: { hemDrop: .22, hemX: 1.48, underarmX: 1.46, shoulderX: 1.08 }, sleeve: { endX: .98, lift: .02, opening: .38, torsoEase: 1 }, gravityDelay: true },
+    fabric: { base: 'tricot', turnedHem: true, zip: 'quarter', trim: { raglan: true, sleeveBand: .05 } },
+    collar: { profile: [[0, 0], [.01, .035], [.011, .065], [.003, .076], [-.004, .07]], texture: 'rib' } },
+  // Button-through pub shirt (the bowling-shirt look): camp collar, boxy, front bands.
+  { id: 'top-016-bowling-shirt', slot: 'top', name: 'Button-through pub shirt', variant: 'tshirt', longSleeves: false, roughness: .82,
+    pattern: { ease: { hemDrop: .16, hemX: 1.60, underarmX: 1.54, shoulderX: 1.12 }, shape: { shoulderOut: .06, hemX: 1.04 }, sleeve: { endX: .95, lift: .01, opening: .46, torsoEase: 1 }, gravityDelay: true },
+    fabric: { base: 'cotton', turnedHem: true, buttons: 'full', chestPocket: true, trim: { bowling: true } },
+    collar: { profile: [[0, 0], [.004, .022], [.0, .04], [.03, .046], [.062, .03], [.092, .004]], conformFrom: 3, frontGap: .16, pointLength: 1.3, texture: 'plain' } },
+  // 1980s pub-league shirt: fitted, big pointed collar, contrast yoke and cuff bands.
+  { id: 'top-017-retro-darts-shirt', slot: 'top', name: 'Retro league shirt', variant: 'tshirt', longSleeves: false, roughness: .6,
+    pattern: { ease: { hemDrop: .18, hemX: 1.40, underarmX: 1.40, shoulderX: 1.08 }, sleeve: { endX: .9, lift: .01, opening: .36, torsoEase: 1 }, gravityDelay: true },
+    fabric: { base: 'tricot', turnedHem: true, placket: true, trim: { yoke: .3, sleeveBand: .045 } },
+    collar: { profile: [[0, 0], [.004, .028], [.0, .052], [.026, .066], [.062, .05], [.1, .02], [.128, -.012]], conformFrom: 4, frontGap: .08, pointLength: 1.9, texture: 'plain' } },
 ]
 
 export const NPC_BOTTOMS: TrouserSpec[] = [
@@ -133,6 +246,18 @@ export const NPC_BOTTOMS: TrouserSpec[] = [
     outline: outline({ hip: [.58, 1.65], 'outer-knee': [.55, .97], 'hem-outer': [.50, .17], 'hem-inner': [-.05, .17], 'inner-knee': [-.075, .97], crotch: [-.085, 1.44] }) },
   { id: 'bot-005-bootcut-jeans', name: 'Bootcut jeans', roughness: .97, fabric: { base: 'denim', fade: true },
     outline: outline({ 'outer-knee': [.47, .97], 'hem-outer': [.53, .15], 'hem-inner': [-.075, .15], 'inner-knee': [-.045, .97] }) },
+  { id: 'bot-006-shell-suit-bottoms', name: 'Shell-suit bottoms', roughness: .45, fabric: { base: 'shell', cuffRib: .05, elasticWaist: true, sidePanel: true },
+    outline: outline({ hip: [.60, 1.64], 'outer-knee': [.58, .97], 'hem-outer': [.40, .17], 'hem-inner': [-.02, .17], 'inner-knee': [-.10, .97], crotch: [-.10, 1.40] }) },
+  { id: 'bot-007-open-hem-track-pants', name: 'Open-hem track pants', roughness: .55, fabric: { base: 'tricot', elasticWaist: true, piping: true },
+    outline: outline({ hip: [.55, 1.65], 'outer-knee': [.52, .97], 'hem-outer': [.50, .17], 'hem-inner': [-.06, .17], 'inner-knee': [-.08, .97], crotch: [-.08, 1.43] }) },
+  { id: 'bot-008-popper-pants', name: 'Popper track pants', roughness: .55, fabric: { base: 'tricot', elasticWaist: true, poppers: true },
+    outline: outline({ hip: [.57, 1.65], 'outer-knee': [.57, .97], 'hem-outer': [.56, .15], 'hem-inner': [-.10, .15], 'inner-knee': [-.10, .97], crotch: [-.09, 1.42] }) },
+  { id: 'bot-009-slim-joggers', name: 'Slim cuffed joggers', roughness: .95, fabric: { base: 'fleece', cuffRib: .06, elasticWaist: true },
+    outline: outline({ hip: [.52, 1.66], 'outer-knee': [.45, .97], 'hem-outer': [.30, .18], 'hem-inner': [.03, .18], 'inner-knee': [-.04, .97], crotch: [-.07, 1.45] }) },
+  { id: 'bot-010-baggy-joggers', name: 'Baggy fleece joggers', roughness: .95, fabric: { base: 'fleece', cuffRib: .08, elasticWaist: true, twinStripe: true },
+    outline: outline({ hip: [.62, 1.62], 'outer-knee': [.60, .97], 'hem-outer': [.36, .16], 'hem-inner': [-.01, .16], 'inner-knee': [-.12, .97], crotch: [-.11, 1.36] }) },
+  { id: 'bot-011-drill-pants', name: 'Zip-ankle drill pants', roughness: .55, fabric: { base: 'tricot', elasticWaist: true, piping: true, zipAnkle: true },
+    outline: outline({ hip: [.52, 1.66], 'outer-knee': [.46, .97], 'hem-outer': [.38, .18], 'hem-inner': [0, .18], 'inner-knee': [-.045, .97], crotch: [-.07, 1.46] }) },
 ]
 
 export const NPC_SHOES: ShoeSpec[] = [
@@ -148,10 +273,46 @@ export const NPC_SHOES: ShoeSpec[] = [
   { id: 'sho-004-high-top', name: 'High-top', style: 'hightop', roughness: .72, shape: { padX: .026, padZ: .04, shiftZ: .014, sides: 18,
     sole: [{ y: .006, x: 1, z: 1 }, { y: .045, x: 1.01, z: 1 }, { y: .082, x: .985, z: .99 }],
     upper: [{ y: .076, x: .965, z: .975 }, { y: .135, x: .9, z: .93, cz: -.008, tilt: .035 }, { y: .195, x: .82, z: .7, cz: -.03, tilt: .03 }, { y: .25, x: 1.05, z: 1.12, section: .045, cz: -.008 }, { y: .315, x: 1, z: 1, section: .04 }, { y: .38, x: 1, z: 1, section: .042 }] } },
+  { id: 'sho-005-bubble-runner', name: 'Air-bubble runner', style: 'bubble', roughness: .6, shape: { padX: .03, padZ: .045, shiftZ: .015, sides: 18,
+    sole: [{ y: .005, x: 1.02, z: 1 }, { y: .06, x: 1.04, z: 1.005 }, { y: .118, x: .99, z: .985, tilt: .025 }],
+    upper: [{ y: .11, x: .97, z: .975, tilt: .025 }, { y: .165, x: .92, z: .93, cz: -.008, tilt: .04 }, { y: .222, x: .83, z: .66, cz: -.02, tilt: .03 }, { y: .272, x: .74, z: .36, czFraction: .30 }] } },
+  { id: 'sho-006-terrace-trainer', name: 'Suede terrace trainer', style: 'terrace', roughness: .95, shape: { padX: .018, padZ: .036, shiftZ: .014, sides: 18,
+    sole: [{ y: .006, x: 1, z: 1 }, { y: .04, x: 1.0, z: .995 }],
+    upper: [{ y: .036, x: .97, z: .98 }, { y: .11, x: .88, z: .92, cz: -.008, tilt: .04 }, { y: .18, x: .76, z: .60, cz: -.025, tilt: .03 }, { y: .228, x: .66, z: .30, czFraction: .31 }] } },
+  { id: 'sho-007-work-boot', name: 'Nubuck work boot', style: 'boot', roughness: .97, shape: { padX: .04, padZ: .05, shiftZ: .012, sides: 18,
+    sole: [{ y: .005, x: 1.03, z: 1.01 }, { y: .05, x: 1.04, z: 1.01 }, { y: .085, x: 1.0, z: .995 }],
+    upper: [{ y: .08, x: .985, z: .985 }, { y: .15, x: .95, z: .95, cz: -.006, tilt: .03 }, { y: .215, x: .88, z: .72, cz: -.03, tilt: .02 }, { y: .27, x: 1.0, z: 1.04, section: .045, cz: -.01 }, { y: .34, x: .98, z: 1.0, section: .038 }, { y: .40, x: 1.0, z: 1.0, section: .04 }] } },
+  { id: 'sho-008-court-classic', name: 'Leather court classic', style: 'court', roughness: .6, shape: { padX: .03, padZ: .042, shiftZ: .014, sides: 18,
+    sole: [{ y: .006, x: 1.01, z: 1 }, { y: .05, x: 1.02, z: 1 }, { y: .10, x: .99, z: .99 }],
+    upper: [{ y: .094, x: .97, z: .975 }, { y: .15, x: .91, z: .935, cz: -.008, tilt: .035 }, { y: .21, x: .82, z: .66, cz: -.025, tilt: .03 }, { y: .262, x: .73, z: .35, czFraction: .31 }] } },
+  { id: 'sho-009-plimsoll', name: 'Canvas plimsoll', style: 'plimsoll', roughness: .97, shape: { padX: .018, padZ: .034, shiftZ: .012, sides: 18,
+    sole: [{ y: .005, x: 1, z: 1 }, { y: .035, x: 1.0, z: .995 }],
+    upper: [{ y: .03, x: .97, z: .98 }, { y: .09, x: .90, z: .93, cz: -.006, tilt: .045 }, { y: .15, x: .78, z: .60, cz: -.02, tilt: .035 }, { y: .20, x: .66, z: .30, czFraction: .30 }] } },
+  { id: 'sho-010-trail-runner', name: 'Trail runner', style: 'trail', roughness: .8, shape: { padX: .034, padZ: .046, shiftZ: .016, sides: 18,
+    sole: [{ y: .005, x: 1.04, z: 1.01 }, { y: .06, x: 1.05, z: 1.01 }, { y: .105, x: 1.0, z: .99, tilt: .02 }],
+    upper: [{ y: .098, x: .98, z: .98, tilt: .02 }, { y: .16, x: .94, z: .94, cz: -.008, tilt: .04 }, { y: .225, x: .86, z: .70, cz: -.02, tilt: .03 }, { y: .278, x: .78, z: .40, czFraction: .30 }] } },
+  { id: 'sho-011-tech-runner', name: 'Sleek tech runner', style: 'tech', roughness: .8, shape: { padX: .02, padZ: .04, shiftZ: .015, sides: 18,
+    sole: [{ y: .005, x: 1, z: 1 }, { y: .05, x: 1.01, z: 1 }, { y: .085, x: .98, z: .985, tilt: .02 }],
+    upper: [{ y: .08, x: .95, z: .97, tilt: .02 }, { y: .14, x: .86, z: .90, cz: -.01, tilt: .05 }, { y: .20, x: .74, z: .58, cz: -.02, tilt: .03 }, { y: .25, x: .64, z: .30, czFraction: .30 }] } },
+  { id: 'sho-012-basketball-mid', name: 'Basketball mid', style: 'basketball', roughness: .65, shape: { padX: .03, padZ: .042, shiftZ: .014, sides: 18,
+    sole: [{ y: .006, x: 1.02, z: 1 }, { y: .05, x: 1.03, z: 1 }, { y: .095, x: .99, z: .99 }],
+    upper: [{ y: .09, x: .97, z: .975 }, { y: .15, x: .92, z: .935, cz: -.008, tilt: .035 }, { y: .21, x: .85, z: .72, cz: -.03, tilt: .03 }, { y: .265, x: 1.0, z: 1.05, section: .042, cz: -.008 }, { y: .33, x: 1.0, z: 1.0, section: .04 }] } },
+  { id: 'sho-013-chunky-skate', name: 'Puffy skate shoe', style: 'chunkyskate', roughness: .92, shape: { padX: .045, padZ: .042, shiftZ: .012, sides: 18,
+    sole: [{ y: .005, x: 1.03, z: 1 }, { y: .07, x: 1.035, z: 1 }],
+    upper: [{ y: .066, x: 1.01, z: .99 }, { y: .14, x: .98, z: .955, cz: -.008, tilt: .03 }, { y: .205, x: .92, z: .70, cz: -.022, tilt: .025 }, { y: .262, x: .84, z: .40, czFraction: .30 }] } },
 ]
 
 export const NPC_HATS: HatSpec[] = [
   { id: 'hat-001-cap', name: 'Baseball cap', kind: 'cap', cut: { front: 3.4, side: 3.335, back: 3.29 }, pad: { edge: .018, crown: .028 }, roughness: .95 },
   { id: 'hat-002-beanie', name: 'Beanie', kind: 'beanie', cut: { front: 3.41, side: 3.28, back: 3.2 }, pad: { edge: .024, crown: .055 }, roughness: .99 },
   { id: 'hat-003-bucket', name: 'Bucket hat', kind: 'bucket', cut: { front: 3.4, side: 3.365, back: 3.33 }, pad: { edge: .026, crown: .04 }, roughness: .95 },
+  { id: 'hat-004-flat-peak', name: 'Flat-peak fitted cap', kind: 'flatpeak', cut: { front: 3.42, side: 3.345, back: 3.30 }, pad: { edge: .018, crown: .04 }, roughness: .95 },
+  { id: 'hat-005-reversed-cap', name: 'Cap worn backwards', kind: 'reversed', cut: { front: 3.32, side: 3.30, back: 3.30 }, pad: { edge: .018, crown: .028 }, roughness: .95 },
+  { id: 'hat-006-visor', name: 'Sports visor', kind: 'visor', cut: { front: 3.39, side: 3.33, back: 3.28 }, pad: { edge: .02, crown: .02 }, roughness: .9 },
+  { id: 'hat-007-bobble-hat', name: 'Bobble hat', kind: 'bobble', cut: { front: 3.41, side: 3.28, back: 3.2 }, pad: { edge: .024, crown: .06 }, roughness: .99 },
+  { id: 'hat-008-fisherman-beanie', name: 'Short fisherman beanie', kind: 'beanie', cut: { front: 3.44, side: 3.36, back: 3.28 }, pad: { edge: .02, crown: .03 }, roughness: .99 },
+  { id: 'hat-009-bell-hat', name: 'Bell-crown hat', kind: 'bell', cut: { front: 3.37, side: 3.33, back: 3.30 }, pad: { edge: .03, crown: .075 }, roughness: .98 },
+  { id: 'hat-010-camp-cap', name: 'Five-panel camp cap', kind: 'camp', cut: { front: 3.43, side: 3.37, back: 3.32 }, pad: { edge: .016, crown: .022 }, roughness: .93 },
+  { id: 'hat-011-trucker-cap', name: 'Mesh-back trucker cap', kind: 'trucker', cut: { front: 3.40, side: 3.335, back: 3.29 }, pad: { edge: .02, crown: .045 }, roughness: .95 },
 ]
+
