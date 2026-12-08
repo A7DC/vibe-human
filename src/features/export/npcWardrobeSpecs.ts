@@ -52,9 +52,13 @@ export type TopFabric = {
     bowling?: boolean
     /** Contrast cuff band on short sleeves (native width). */
     sleeveBand?: number
+    /** Rugby hoops: alternating bands of this width (native) round body and sleeves. */
+    hoops?: number
+    /** Football sash: a band of this width from the left shoulder to the right hip, front and back. */
+    sash?: number
   }
-  /** Chest welt / patch pocket. */
-  chestPocket?: boolean
+  /** Chest welt / patch pocket (twin: one each side, a trucker jacket's). */
+  chestPocket?: boolean | 'twin'
   /** Side slash/welt pockets at the hips. */
   sidePockets?: boolean
 }
@@ -234,6 +238,37 @@ export const NPC_TOPS: TopSpec[] = [
     pattern: { ease: { hemDrop: .18, hemX: 1.40, underarmX: 1.40, shoulderX: 1.08 }, sleeve: { endX: .9, lift: .01, opening: .36, torsoEase: 1 }, gravityDelay: true },
     fabric: { base: 'tricot', turnedHem: true, placket: true, trim: { yoke: .3, sleeveBand: .045 } },
     collar: { profile: [[0, 0], [.004, .028], [.0, .052], [.026, .066], [.062, .05], [.1, .02], [.128, -.012]], conformFrom: 4, frontGap: .08, pointLength: 1.9, texture: 'plain' } },
+  // ---- Player range, December 2026: shapes beyond sportswear ----
+  // Sash football shirt: short sleeves, crew rib neck, the sash shoulder to hip.
+  { id: 'top-018-football-shirt', slot: 'top', name: 'Sash football shirt', variant: 'tshirt', longSleeves: false, roughness: .6,
+    pattern: { ease: { hemDrop: .2, hemX: 1.46, underarmX: 1.44, shoulderX: 1.08 }, sleeve: { endX: .92, lift: .02, opening: .36, torsoEase: 1 }, gravityDelay: true },
+    fabric: { base: 'tricot', rib: { neck: .03 }, turnedHem: true, trim: { sash: .17, sleeveBand: .03 } },
+    collar: { profile: [[0, 0], [.006, .018], [.0, .03]], texture: 'rib' } },
+  // Hooped rugby shirt: heavy cotton, long sleeves, polo collar and placket.
+  { id: 'top-019-rugby-shirt', slot: 'top', name: 'Hooped rugby shirt', variant: 'hoodie', longSleeves: true, roughness: .95,
+    pattern: { ease: { hemDrop: .2, hemX: 1.44, underarmX: 1.44, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .04, opening: .33, torsoEase: 1.1 }, gravityDelay: true },
+    fabric: { base: 'cotton', rib: { cuff: .05 }, turnedHem: true, placket: true, trim: { hoops: .085 } },
+    collar: { profile: [[0, 0], [.004, .03], [.0, .056], [.024, .066], [.054, .048], [.082, .02], [.1, -.004]], conformFrom: 4, frontGap: .1, pointLength: 1.4, texture: 'plain' } },
+  // Oxford button-down: long sleeves, pointed collar, buttons to the hem, a chest pocket.
+  { id: 'top-020-oxford-shirt', slot: 'top', name: 'Oxford shirt', variant: 'hoodie', longSleeves: true, roughness: .9,
+    pattern: { ease: { hemDrop: .22, hemX: 1.42, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .04, opening: .30, torsoEase: 1.08 }, gravityDelay: true },
+    fabric: { base: 'cotton', turnedHem: true, buttons: 'full', chestPocket: true },
+    collar: { profile: [[0, 0], [.004, .026], [.0, .046], [.024, .056], [.052, .04], [.078, .012]], conformFrom: 4, frontGap: .05, pointLength: 1.6, texture: 'plain' } },
+  // MA-1 bomber: nylon, a little padded, rib collar, cuffs and hem.
+  { id: 'out-013-bomber-jacket', slot: 'outer', name: 'Bomber jacket', variant: 'jacket', longSleeves: true, roughness: .45, puff: .014,
+    pattern: { ease: { hemDrop: .04, hemX: 1.46, underarmX: 1.50, shoulderX: 1.12 }, sleeve: { endX: 1.47, lift: .05, opening: .37, torsoEase: 1.14 }, gravityDelay: true },
+    fabric: { base: 'shell', zip: 'full', rib: { cuff: .055, hem: .085 }, sidePockets: true, trim: { piping: true } },
+    collar: { profile: [[0, 0], [.012, .04], [.012, .075], [.002, .088], [-.006, .08]], texture: 'rib' } },
+  // Denim trucker jacket: buttons to the hem, fold-down collar, chest pocket, waistband.
+  { id: 'out-014-denim-jacket', slot: 'outer', name: 'Denim jacket', variant: 'jacket', longSleeves: true, roughness: .92,
+    pattern: { ease: { hemDrop: .02, hemX: 1.40, underarmX: 1.46, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .05, opening: .34, torsoEase: 1.12 }, gravityDelay: true },
+    fabric: { base: 'twill', buttons: 'full', chestPocket: 'twin', rib: { cuff: .045, hem: .06 } },
+    collar: { profile: [[0, 0], [.006, .03], [.0, .05], [.028, .058], [.056, .04], [.08, .012]], conformFrom: 4, frontGap: .05, pointLength: 1.3, texture: 'plain' } },
+  // Darts team jacket (varsity cut): satin body, contrast sleeves, striped rib.
+  { id: 'out-015-team-jacket', slot: 'outer', name: 'Darts team jacket', variant: 'jacket', longSleeves: true, roughness: .35, puff: .008,
+    pattern: { ease: { hemDrop: .05, hemX: 1.42, underarmX: 1.48, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .05, opening: .35, torsoEase: 1.12 }, gravityDelay: true },
+    fabric: { base: 'shell', buttons: 'full', rib: { cuff: .055, hem: .075 }, sidePockets: true, trim: { sleevePanels: true } },
+    collar: { profile: [[0, 0], [.012, .04], [.012, .07], [.002, .082], [-.006, .075]], texture: 'rib' } },
 ]
 
 export const NPC_BOTTOMS: TrouserSpec[] = [

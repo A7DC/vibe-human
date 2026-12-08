@@ -178,8 +178,8 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
           else if (Y > top && Y < top + length && Math.abs(X - lineX) < .016 && (X - lineX) * sign < 0) shade *= .9
         }
       }
-      if (fabric.chestPocket) {
-        const cx = .18, top = panel.neckY + .18, w = .1, h = .14
+      if (fabric.chestPocket) for (const cx of fabric.chestPocket === 'twin' ? [-.18, .18] : [.18]) {
+        const top = panel.neckY + .18, w = .1, h = .14
         if (Math.abs(X - cx) < w && Y > top && Y < top + h) { shade *= .97; if (Math.abs(Math.abs(X - cx) - w) < .005 || Math.abs(Y - top - h) < .005) shade *= .8; if (Math.abs(Y - top - .02) < .005) shade = Math.min(shade, 90) }
       }
     }
@@ -217,6 +217,16 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
     if (t?.hemBand && d.hem > (fabric.rib?.hem ?? 0) + .01 && d.hem < (fabric.rib?.hem ?? 0) + .01 + t.hemBand && !zipGap) trim = 1
     if (t?.diagonal && !zipGap && ((!inSleeve && (Y - panel.neckY) - (panel.front ? X : -X) * .55 < .26) || (inSleeve && (panel.front ? X : -X) < 0))) trim = 1
     if (t?.bowling && panel.front && !inSleeve && ax > .1 && ax < .17 && Y > panel.neckY - .02 && d.hem > .03 && d.seam > .006) trim = 1
+    if (t?.hoops && !zipGap && d.hem > .02 && d.cuff > (fabric.rib?.cuff ?? 0)) {
+      // Measured down from the shoulder; on the hanging arm, along it (see hoop above).
+      const drop = inSleeve ? ax - panel.shoulderX + .12 : Y - panel.shoulderY
+      if (drop > .04 && Math.floor((drop - .04) / t.hoops) % 2 === 0) trim = 1
+    }
+    if (t?.sash && !inSleeve) {
+      // Left shoulder (wearer's) to right hip, mirrored on the back so it meets at the sides.
+      const s = panel.front ? X : -X, along = (Y - panel.neckY) * .62 + s * .78
+      if (Math.abs(along - .32) < t.sash / 2 && d.hem > .015) trim = 1
+    }
     if (t?.sleeveBand && inSleeve && d.cuff > .012 && d.cuff < .012 + t.sleeveBand) trim = 1
     if (trim) trimRaster[py * size + px] = 255
     return shade
