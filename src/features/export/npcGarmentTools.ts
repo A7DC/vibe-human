@@ -205,6 +205,18 @@ export function buildCollarBand(garment: THREE.BufferGeometry, spec: CollarSpec)
       delta.forEach((value, m) => morphValues[m].push(value.x, value.y, value.z))
     })
   })
+  // The fold-down leaves were dropped onto the shirt one sample at a time, so they pick up its seams and
+  // wrinkles and the outer edge looks frayed. A real collar is a stiff knitted piece: smooth each leaf row
+  // round the neck (ends of an open collar stay put). The stand is smoothed too (a finely draped neckline is
+  // wavy); only the sewn row stays on the neckline.
+  for (let pass = 0; pass < 6; pass++) for (let row = 1; row < rows; row++) {
+    const before = positions.slice()
+    for (let c = 0; c < columns; c++) {
+      if (!closed && (c === 0 || c === columns - 1)) continue
+      const prev = ((c - 1 + columns) % columns) * rows + row, next = ((c + 1) % columns) * rows + row, at = c * rows + row
+      for (let k = 0; k < 3; k++) positions[at * 3 + k] = before[at * 3 + k] * .5 + (before[prev * 3 + k] + before[next * 3 + k]) * .25
+    }
+  }
   const indices: number[] = []
   const segmentCount = closed ? columns : columns - 1
   for (let c = 0; c < segmentCount; c++) for (let r = 0; r < rows - 1; r++) {
