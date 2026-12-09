@@ -255,18 +255,18 @@ export const NPC_TOPS: TopSpec[] = [
     fabric: { base: 'cotton', turnedHem: true, buttons: 'full', chestPocket: true },
     collar: { profile: [[0, 0], [.004, .026], [.0, .046], [.024, .056], [.052, .04], [.078, .012]], conformFrom: 4, frontGap: .05, pointLength: 1.6, texture: 'plain' } },
   // MA-1 bomber: nylon, a little padded, rib collar, cuffs and hem.
-  { id: 'out-013-bomber-jacket', slot: 'outer', name: 'Bomber jacket', variant: 'jacket', longSleeves: true, roughness: .45, puff: .014,
-    pattern: { ease: { hemDrop: .04, hemX: 1.46, underarmX: 1.50, shoulderX: 1.12 }, sleeve: { endX: 1.47, lift: .05, opening: .37, torsoEase: 1.14 }, gravityDelay: true },
+  { id: 'out-013-bomber-jacket', slot: 'outer', name: 'Bomber jacket', variant: 'jacket', longSleeves: true, roughness: .45, puff: .006,
+    pattern: { ease: { hemDrop: .04, hemX: 1.42, underarmX: 1.44, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .045, opening: .31, torsoEase: 1.10 }, gravityDelay: true },
     fabric: { base: 'shell', zip: 'full', rib: { cuff: .055, hem: .085 }, sidePockets: true, trim: { piping: true } },
     collar: { profile: [[0, 0], [.012, .04], [.012, .075], [.002, .088], [-.006, .08]], texture: 'rib' } },
   // Denim trucker jacket: buttons to the hem, fold-down collar, chest pocket, waistband.
   { id: 'out-014-denim-jacket', slot: 'outer', name: 'Denim jacket', variant: 'jacket', longSleeves: true, roughness: .92,
-    pattern: { ease: { hemDrop: .02, hemX: 1.40, underarmX: 1.46, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .05, opening: .34, torsoEase: 1.12 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .02, hemX: 1.40, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .045, opening: .31, torsoEase: 1.10 }, gravityDelay: true },
     fabric: { base: 'twill', buttons: 'full', chestPocket: 'twin', rib: { cuff: .045, hem: .06 } },
     collar: { profile: [[0, 0], [.006, .03], [.0, .05], [.028, .058], [.056, .04], [.08, .012]], conformFrom: 4, frontGap: .05, pointLength: 1.3, texture: 'plain' } },
   // Darts team jacket (varsity cut): satin body, contrast sleeves, striped rib.
-  { id: 'out-015-team-jacket', slot: 'outer', name: 'Darts team jacket', variant: 'jacket', longSleeves: true, roughness: .35, puff: .008,
-    pattern: { ease: { hemDrop: .05, hemX: 1.42, underarmX: 1.48, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .05, opening: .35, torsoEase: 1.12 }, gravityDelay: true },
+  { id: 'out-015-team-jacket', slot: 'outer', name: 'Darts team jacket', variant: 'jacket', longSleeves: true, roughness: .35,
+    pattern: { ease: { hemDrop: .05, hemX: 1.40, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .045, opening: .31, torsoEase: 1.10 }, gravityDelay: true },
     fabric: { base: 'shell', buttons: 'full', rib: { cuff: .055, hem: .075 }, sidePockets: true, trim: { sleevePanels: true } },
     collar: { profile: [[0, 0], [.012, .04], [.012, .07], [.002, .082], [-.006, .075]], texture: 'rib' } },
 ]
