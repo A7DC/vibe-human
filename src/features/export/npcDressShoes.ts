@@ -292,7 +292,11 @@ function buildShoeOnLast(body: THREE.SkinnedMesh, p: LastProfile) {
       const q = b.y > a.y ? Math.max(0, Math.min(1, (y - a.y) / (b.y - a.y))) : 0, mix = (u: number, v: number) => u + (v - u) * q
       return { minX: mix(a.minX, b.minX), maxX: mix(a.maxX, b.maxX), minZ: mix(a.minZ, b.minZ), maxZ: mix(a.maxZ, b.maxZ) }
     }
-    sockFits.push({ sign: foot.sign, cx: legCx, cz: legCz, scaleX: Math.min(1, (collarHalf - .006) / ((legMaxX - legMinX) / 2)), scaleZ,
+    // The lowest point of the top line behind the throat: the sock shows down to here, so it only tapers
+    // and tucks below it (a loafer's top line sits ~6 cm under a trainer's padded collar).
+    let collarY = Infinity
+    for (let t = 0; t <= p.throat; t += .01) collarY = Math.min(collarY, Math.min(curve(p.collar, t), p.sole === 'cup' ? collarCap : Infinity) * L)
+    sockFits.push({ sign: foot.sign, cx: legCx, cz: legCz, collarY, scaleX: Math.min(1, (collarHalf - .006) / ((legMaxX - legMinX) / 2)), scaleZ,
       // Keep a point of the sock inside the shoe's opening: within the heel cup and throat lengthwise and
       // inside the collar's width at that point.
       inside: (x: number, z: number) => {
@@ -483,7 +487,7 @@ function followLeg(body: THREE.SkinnedMesh, geometry: THREE.BufferGeometry, from
 
 /** A dark dress sock: the body's own shin and foot skin (y < .262, the hidden shoe region plus a cuff), lifted
  * off the skin and keeping its skinning and morphs, so it bends at the ankle like the leg. */
-type SockFit = { sign: number; cx: number; cz: number; scaleX: number; scaleZ: number; inside: (x: number, z: number) => number[] }
+type SockFit = { sign: number; cx: number; cz: number; collarY: number; scaleX: number; scaleZ: number; inside: (x: number, z: number) => number[] }
 function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
   const g = body.geometry, pos = g.getAttribute('position'), index = g.getIndex()!
   const normals = g.getAttribute('normal') ?? (() => { const c = g.clone(); c.computeVertexNormals(); return c.getAttribute('normal') })()
@@ -493,7 +497,10 @@ function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
     const y = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3, low = Math.min(pos.getY(a), pos.getY(b), pos.getY(c))
     // Only the leg above the shoe's top line (the foot itself stays inside the shoe, hidden). Triangles that
     // straddle the top are kept and their upper corners pulled down to it, so the welt is a clean line.
-    if (low < sockTop - .004 && y > .085) keep.push(a, b, c)
+    // Below the top line only a 2.5 cm skirt is kept, tucked into the opening: the body's foot under it would
+    // pull the sock to a point inside the shoe.
+    const side = fits.find(f => f.sign === Math.sign(pos.getX(a) + pos.getX(b) + pos.getX(c)))
+    if (low < sockTop - .004 && y > Math.max(.085, (side?.collarY ?? 0) - .025)) keep.push(a, b, c)
   }
   const map = new Map<number, number>(), order: number[] = []
   const indices = keep.map(v => { if (!map.has(v)) { map.set(v, order.length); order.push(v) } return map.get(v)! })
@@ -508,10 +515,10 @@ function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
     const fit = fits.find(f => f.sign === Math.sign(pos.getX(v)))
     if (fit) {
       // Full fit by the collar (~.2); below it the sock's cut edge tucks further in, out of sight.
-      const b = Math.max(0, Math.min(1, (.25 - y) / .05)), e = b * b * (3 - 2 * b), tuck = Math.max(0, Math.min(1, (.19 - y) / .06)) * .3
+      const c = fit.collarY, b = Math.max(0, Math.min(1, (c + .05 - y) / .05)), e = b * b * (3 - 2 * b), tuck = Math.max(0, Math.min(1, (c - .01 - y) / .06)) * .3
       x = fit.cx + (x - fit.cx) * (1 + (fit.scaleX - 1) * e) * (1 - tuck); z = fit.cz + (z - fit.cz) * (1 + (fit.scaleZ - 1) * e) * (1 - tuck)
       // Below the collar the sock must be inside the leather.
-      if (y < .2) [x, z] = fit.inside(x, z)
+      if (y < c) [x, z] = fit.inside(x, z)
     }
     positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = z
   })
@@ -536,6 +543,18 @@ function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
     })
     return new THREE.BufferAttribute(delta, 3)
   })
-  sock.computeVertexNormals(); sock.computeBoundingBox(); sock.computeBoundingSphere()
+  sock.computeVertexNormals()
+  // The body is split into regions (leg, covered foot) with duplicated seam vertices: average their normals
+  // so the knit shades as one piece across the join.
+  const sp = sock.getAttribute('position'), sn = sock.getAttribute('normal'), groups = new Map<string, number[]>()
+  for (let i = 0; i < sp.count; i++) { const key = `${sp.getX(i).toFixed(4)},${sp.getY(i).toFixed(4)},${sp.getZ(i).toFixed(4)}`; const list = groups.get(key); if (list) list.push(i); else groups.set(key, [i]) }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue
+    let x = 0, y = 0, z = 0
+    for (const i of list) { x += sn.getX(i); y += sn.getY(i); z += sn.getZ(i) }
+    const l = Math.hypot(x, y, z) || 1
+    for (const i of list) sn.setXYZ(i, x / l, y / l, z / l)
+  }
+  sock.computeBoundingBox(); sock.computeBoundingSphere()
   return sock
 }
