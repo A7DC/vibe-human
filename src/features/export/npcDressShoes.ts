@@ -300,8 +300,9 @@ function buildShoeOnLast(body: THREE.SkinnedMesh, p: LastProfile) {
       // Keep a point of the sock inside the shoe's opening: within the heel cup and throat lengthwise and
       // inside the collar's width at that point.
       inside: (x: number, z: number) => {
-        const zc = Math.max(z0 + .05 * L, Math.min(z0 + (p.throat - .03) * L, z)), t = (zc - z0) / L
-        const half = .72 * halfWidth(p, t) * L * k - .004 - p.pad * L, c = centreLine(t)
+        const zc = Math.max(z0 + .035 * L, Math.min(z0 + (p.throat - .03) * L, z)), t = (zc - z0) / L
+        // The inside of the leather (a few mm in from the outer wall), not a narrow channel: 72% squeezed the ankle.
+        const half = .93 * halfWidth(p, t) * L * k - .004 - p.pad * L, c = centreLine(t)
         return [Math.max(c - half, Math.min(c + half, x)), zc]
       } })
     const medial = -foot.sign // toward the body's midline
@@ -514,11 +515,11 @@ function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
     // Taper below the visible leg (y < .25) down to the ankle that fits the collar.
     const fit = fits.find(f => f.sign === Math.sign(pos.getX(v)))
     if (fit) {
-      // Full fit by the collar (~.2); below it the sock's cut edge tucks further in, out of sight.
-      const c = fit.collarY, b = Math.max(0, Math.min(1, (c + .05 - y) / .05)), e = b * b * (3 - 2 * b), tuck = Math.max(0, Math.min(1, (c - .01 - y) / .06)) * .3
-      x = fit.cx + (x - fit.cx) * (1 + (fit.scaleX - 1) * e) * (1 - tuck); z = fit.cz + (z - fit.cz) * (1 + (fit.scaleZ - 1) * e) * (1 - tuck)
-      // Below the collar the sock must be inside the leather.
-      if (y < c) [x, z] = fit.inside(x, z)
+      // Above the shoe the sock keeps the body's own ankle, heel and instep (photos: the ankle narrows, then
+      // the sock flares over the heel into the shoe; squeezing it to the collar made a thin stalk). Over the
+      // last 2.5 cm it eases into the shoe's opening, and below the top line it stays inside the leather.
+      const c = fit.collarY, b = Math.max(0, Math.min(1, (c + .025 - y) / .025)), e = b * b * (3 - 2 * b)
+      if (e > 0) { const [ix, iz] = fit.inside(x, z); x += (ix - x) * e; z += (iz - z) * e }
     }
     positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = z
   })
