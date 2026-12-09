@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import type { PatternPanel } from '../clothing/document/types'
 import { evaluateEdgeAt } from '../clothing/geometry/patternSampling'
 import type { CollarSpec, HatSpec, ShoeStyle, TopFabric, TrouserFabric } from './npcWardrobeSpecs'
+import { trainerLaces, trainerThroat, type TrainerStyle } from './npcDressShoes'
 
 /** Tint-neutral greyscale fabric maps for the NPC wardrobe. Every feature is
  * painted in PATTERN space (native units) on the actual sewn panel outlines, so
@@ -484,6 +485,153 @@ export function paintShoe(style: ShoeStyle, name: string) {
     if (!sporty && style !== 'boot' && Math.abs(v - .62) < .035 && x % 3 !== 0) tone = 190 // stitch line
     if (style === 'plimsoll' && Math.abs(v - .7) < .06) tone = 150 // foxing stripe
     if (v > .93) tone = 225
+    return tone
+  })
+  return { upper, sole }
+}
+
+/**
+ * Trainers on a last (npcDressShoes.buildTrainer). Upper: v = heel (0) to toe (1); u unwraps the section by
+ * arc length, .5 on the top centre line and 0/1 where it meets the sole, so `s` = |u-.5|·2 runs 0 (top) to
+ * 1 (sole). Panels follow each style's reference photo; no brand marks (no stripes-in-threes, no swooshes,
+ * no side waves): overlays are generic seams, stitching, perforations, mesh and suede.
+ * Sole: u = heel (0) to toe (1), v = bottom (0) to the top lip (1).
+ */
+export function paintTrainer(style: TrainerStyle, name: string) {
+  const T = trainerThroat(style)
+  const suede = style === 'skate' || style === 'chunkyskate' || style === 'terrace' || style === 'boot'
+  const mesh = style === 'runner' || style === 'bubble' || style === 'trail'
+  const leather = style === 'court' || style === 'classic' || style === 'basketball'
+  const canvas = style === 'plimsoll' || style === 'hightop'
+  const { end: laceEnd, rows: laceRows } = trainerLaces(style)
+  const upper = greyTexture(`${name}-upper`, 256, 256, (x, y) => {
+    const u = (x + .5) / 256, v = (y + .5) / 256, s = Math.abs(u - .5) * 2
+    // Base material.
+    let tone = suede ? 226 + (hash(x >> 1, y >> 1) - .5) * 12
+      : mesh ? 232 + (((x >> 1) + (y >> 1)) % 3 === 0 ? -18 : 0)
+      : style === 'tech' ? 236 + (y % 4 < 2 ? -9 : 0) + (hash(x, y >> 2) - .5) * 4
+      : canvas ? 238 + ((x + y) % 2 ? 4 : -4) + (y % 3 === 0 ? -3 : 0)
+      : 247 + (hash(x >> 2, y >> 2) - .5) * 3
+    const seam = (d: number, w = .005) => Math.abs(d) < w
+    const stitch = (d: number, off = .012) => Math.abs(d - off) < .0035 && (x + y) % 5 < 3
+    const overlay = (inside: boolean, edge: number, shade: number) => {
+      if (!inside) return
+      tone = mesh || style === 'tech' ? 240 + (hash(x >> 2, y >> 2) - .5) * 4 : tone * shade
+      if (seam(edge)) tone = 160; else if (stitch(edge)) tone = 196
+    }
+    // Overlays by style (inside test, signed distance to the edge).
+    if (style === 'court') {
+      // Heel tab, plain toe with a faint overlay seam, three rows of perforations along the quarter.
+      overlay(v < .1 && s < .6, v - .1, .9)
+      if (seam(v - (.8 - s * s * .14))) tone = 182
+      // Three rows of punched holes running from the eyestay down and back toward the heel.
+      const d = (v - (T + .02)) + (s - .36) * .42
+      for (const row of [-.05, -.1, -.15]) if (Math.abs(d - row) < .008 && s > .4 && s < .8 && ((s / .065) % 1) < .22) tone = 120
+    }
+    if (style === 'classic') {
+      // Toe cap with perforations, mudguard round the lower edge, heel counter overlay, eyestay.
+      overlay(v > .8 - s * s * .16, v - (.8 - s * s * .16), .985)
+      if (v > .84 - s * s * .16 + .02 && s < .4 && x % 6 < 2 && y % 6 < 2) tone = 170
+      overlay(s > .74 && v > .22, s - .74, .985)
+      overlay(v < .24 - (1 - s) * .06 && s > .3, v - (.24 - (1 - s) * .06), .985)
+    }
+    if (style === 'terrace') {
+      // T-toe: a suede cap round the toe and a strip up the vamp to the laces; heel tab; a stitched side flash.
+      const cap = .8 - s * s * .1
+      overlay(v > cap || (s < .07 && v > laceEnd - .02), Math.min(Math.abs(v - cap), s < .07 ? Math.abs(s - .07) : 1), .9)
+      overlay(v < .085 && s < .7, v - .085, .86)
+      const d = (v - .5) + (s - .55) * .55
+      if (s > .35 && s < .82 && (seam(d - .03, .004) || seam(d + .03, .004))) tone = 176
+      if (s > .35 && s < .82 && (stitch(d - .03, .01) || stitch(d + .03, -.01))) tone = 205
+    }
+    if (style === 'skate' || style === 'chunkyskate') {
+      // Toe cap, eyestay, a heel counter and a long quarter panel with a stitched seam along it.
+      overlay(v > .76 - s * s * .12, v - (.76 - s * s * .12), .93)
+      overlay(v < .2 && s > .25, v - .2, .93)
+      if (s > .3 && seam(s - .58, .004) && v > .18 && v < .74) tone = 178
+      if (s > .3 && stitch(s - .58, .014) && v > .18 && v < .74) tone = 200
+      if (style === 'chunkyskate' && s > .3 && v > .2 && v < .58 && s < .58) tone *= .95 // padded side panel
+    }
+    if (style === 'plimsoll') {
+      if (seam(v - (.86 - s * s * .08), .004)) tone = 190 // toe seam
+      if (seam(v - .1, .004) && s > .2) tone = 190 // back seam tape
+    }
+    if (mesh) {
+      // Synthetic overlays over the mesh (as on the reference runners): toe cap, a mudguard round the
+      // bottom edge, a heel counter, the eyestays, and one swept panel along the quarter.
+      overlay(v > .87 - s * s * .12 && s < .7, v - (.87 - s * s * .12), .97)
+      overlay(s > .78, s - .78, .97)
+      overlay(v < .26 - (1 - s) * .05 && s > .25, v - (.26 - (1 - s) * .05), .97)
+      const sweep = (s - .55) - (v - .5) * .35
+      overlay(v > .3 && v < .72 && Math.abs(sweep) < .09, Math.abs(sweep) - .09, .97)
+      if (style === 'trail' && v > .9) tone = 150 // rubber toe bumper
+      if (style === 'trail' && s > .5 && v > .3 && v < .8 && ((v * 14) % 1) < .12) tone = 180 // cage straps
+    }
+    if (style === 'hightop') {
+      if (seam(v - (.86 - s * s * .08), .004)) tone = 190 // toe seam behind the rubber cap
+      if (seam(v - .06, .004) && s > .2) tone = 190 // back stay
+      for (const row of [.3, .36]) if (s > .45 && Math.abs(v - row) < .01 && Math.abs(s - .62) < .02) tone = 120 // side vents
+    }
+    if (style === 'basketball') {
+      // Perforated toe overlay, mudguard, heel counter and a collar panel; eyestay running up the shaft.
+      overlay(v > .8 - s * s * .12, v - (.8 - s * s * .12), .97)
+      if (v > .84 - s * s * .12 && s < .35 && x % 6 < 2 && y % 6 < 2) tone = 150
+      overlay(s > .72 && v > .3, s - .72, .97)
+      overlay(v < .3 && s > .35 && s < .85, Math.min(v - .3, .35 - s), .93)
+    }
+    if (style === 'boot') {
+      // Nubuck with twin-stitched seams: toe, vamp and a quarter seam across the side.
+      for (const off of [0, .016]) {
+        if (stitch(v - (.8 - s * s * .1) + off, 0)) tone = 190
+        if (s > .4 && v > .08 && v < .62 && stitch(s - .62 + off, 0)) tone = 190
+        if (v < .26 && s > .3 && stitch(v - .26 + off, 0)) tone = 190
+      }
+      if (seam(v - (.8 - s * s * .1), .004)) tone *= .8
+    }
+    if (style === 'tech') overlay(v < .16 && s > .25, v - .16, 1)
+    // Laces, tongue and eyestays over the throat (the facing spans the top of the vamp, as on the photos).
+    if (v > T - .01 && v < laceEnd) {
+      const taper = 1 - Math.max(0, (v - laceEnd + .08) / .08) * .35 // the facings close in toward the vamp
+      const eye = .3 * taper, face = .36 * taper
+      if (s < face && s > eye - .04) tone *= .95
+      if (seam(s - face, .005)) tone = 150; else if (stitch(face - s, .014)) tone = 196
+      if (s < eye - .05) tone = suede ? 212 : style === 'plimsoll' ? 230 : 220 // tongue showing between the laces
+      for (let i = 0; i < laceRows; i++) {
+        const row = T + .025 + i * (laceEnd - T - .05) / (laceRows - 1)
+        const dv = Math.abs(v - row)
+        if (Math.hypot((s - eye) * .7, dv) < .012) tone = Math.hypot((s - eye) * .7, dv) < .007 ? 60 : 200 // eyelet
+        else if (s < eye && dv < .013) tone = dv < .009 ? 250 - (dv / .009) ** 2 * 30 : 105 // lace: rounded bar with a shadow
+      }
+    }
+    if (v < .02) tone *= .9
+    return Math.max(0, Math.min(255, tone))
+  })
+  const sole = greyTexture(`${name}-sole`, 256, 64, (x, y) => {
+    const u = (x + .5) / 256, v = (y + .5) / 64
+    let tone = 246
+    const gum = style === 'terrace'
+    if (gum) tone = 236 + (hash(x >> 1, y) - .5) * 8
+    if (v < .1) tone = mesh || style === 'tech' ? 120 : gum ? 190 : 160 // tread
+    if (Math.abs(v - .1) < .02) tone *= .8
+    if (style === 'trail') { if (v < .3 && (x % 10 < 4)) tone = 100; if (v > .5 && v < .62) tone = 200 }
+    if (style === 'runner') { if (v > .38 && v < .62) tone = 205; if (Math.abs(v - .62) < .02) tone = 170 }
+    if (style === 'bubble') {
+      // An air window in the heel each side: dark through the clear unit, a bright rim.
+      const wu = Math.abs(u - .17) / .11, wv = Math.abs(v - .52) / .22
+      if (wu < 1 && wv < 1) tone = (wu > .88 || wv > .82) ? 236 : 70 + (1 - wv) * 50
+      if (v > .78 && v < .84) tone = 205
+    }
+    if (style === 'tech' && v > .25 && Math.abs(((u * 18 + v * 2) % 1) - .5) < .05) tone = 205 // sculpted lines
+    if (leather && Math.abs(v - .62) < .03 && x % 4 !== 0) tone = 186 // cupsole stitching
+    if (style === 'classic' && v > .22 && v < .5 && Math.abs(((u * 40) % 1) - .5) < .08) tone = 228 // sidewall ribs
+    if ((style === 'skate' || style === 'chunkyskate' || style === 'plimsoll') && Math.abs(v - .72) < .045) tone = 150 // foxing stripe
+    if (style === 'plimsoll' && u > .9 && v > .35 && (x + (y >> 1)) % 4 < 2) tone = 225 // rubber toe cap texture
+    if (gum && v < .45 && ((x + y * 2) % 6 < 2)) tone *= .9 // herringbone hint
+    if (style === 'boot') { if (v < .35 && (x % 8 < 3)) tone = 110; if (Math.abs(v - .7) < .04 && x % 3 !== 0) tone = 186 } // lugs, welt stitch
+    if (style === 'hightop' && Math.abs(v - .72) < .045) tone = 150 // foxing stripe
+    if (style === 'hightop' && u > .9 && v > .35 && (x + (y >> 1)) % 4 < 2) tone = 225 // rubber toe cap
+
+    if (v > .93) tone = Math.min(tone, 232)
     return tone
   })
   return { upper, sole }

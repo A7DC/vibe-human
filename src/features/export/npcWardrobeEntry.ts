@@ -12,9 +12,9 @@ import { authorUpstreamTrousers, createGameTrouserDocument } from './gameUpstrea
 import { authorUpstreamHood } from './gameUpstreamHood'
 import { NPC_BOTTOMS, NPC_HATS, NPC_SHOES, NPC_TOPS, type GarmentSlot, type TintSlot } from './npcWardrobeSpecs'
 import { armAxis, buildCollarBand, buildMaskOverlay, pruneZeroMorphs, puffGarment } from './npcGarmentTools'
-import { greyTexture, packTopAtlas, paintCollar, paintHat, paintShoe, paintTopFabric, paintTrouserFabric } from './npcFabrics'
+import { greyTexture, packTopAtlas, paintCollar, paintHat, paintShoe, paintTopFabric, paintTrainer, paintTrouserFabric } from './npcFabrics'
 import { buildHatGeometry } from './npcHats'
-import { buildDressShoe } from './npcDressShoes'
+import { buildDressShoe, buildTrainer, isTrainerStyle } from './npcDressShoes'
 
 /**
  * NPC wardrobe export: ONE GLB holding the approved body regions, head, eyes,
@@ -59,7 +59,7 @@ async function build() {
   // ---- Footwear (also the collision envelope for trouser hems) ----
   const shoeMeshes = new Map<string, THREE.SkinnedMesh[]>()
   for (const spec of NPC_SHOES) {
-    if (!want(spec.id) && !(spec.id === 'sho-002-runner' || spec.id === 'sho-004-high-top')) continue
+    if (!want(spec.id) && spec.id !== 'sho-002-runner') continue
     statusLine(`${spec.id}…`)
     if (spec.style === 'derby' || spec.style === 'loafer') {
       // Leather shoes on a last, with a dark sock above the low top line (npcDressShoes).
@@ -68,11 +68,28 @@ async function build() {
       const upperMesh = skinnedPart(body, `NPC-${spec.id}`, built.upper, material(`NPC-${spec.id}-main`, maps.upper, spec.roughness))
       const soleMesh = skinnedPart(body, `NPC-${spec.id}-sole`, built.sole, material(`NPC-${spec.id}-sole`, maps.sole, .7))
       const sockMaterial = material(`NPC-${spec.id}-sock`, null, .95); sockMaterial.color.set(0x1d1e22)
-      const sockMesh = skinnedPart(body, `NPC-${spec.id}-sock`, built.sock, sockMaterial)
+      const sockMesh = skinnedPart(body, `NPC-${spec.id}-sock`, built.sock!, sockMaterial)
       shoeMeshes.set(spec.id, [upperMesh, soleMesh, sockMesh])
       if (!want(spec.id)) continue
       add(upperMesh, `Leather shoe on a last (${spec.style})`); add(soleMesh, `Welted sole and stacked heel (${spec.style})`); add(sockMesh, 'Dress sock')
       bindings[spec.id] = { slot: 'shoes', meshes: [upperMesh.name, soleMesh.name, sockMesh.name], hides: ['body-covered-shoes'], tint: { [`NPC-${spec.id}-main`]: 'main', [`NPC-${spec.id}-sole`]: 'sole' } }
+      continue
+    }
+    if (isTrainerStyle(spec.style)) {
+      // Trainers on the same last, measured off side-on photos (npcDressShoes), with a white sports sock.
+      const built = buildTrainer(body, spec.style)
+      const maps = paintTrainer(spec.style, `NPC-${spec.id}`)
+      const upperMesh = skinnedPart(body, `NPC-${spec.id}`, built.upper, material(`NPC-${spec.id}-main`, maps.upper, spec.roughness))
+      const soleMesh = skinnedPart(body, `NPC-${spec.id}-sole`, built.sole, material(`NPC-${spec.id}-sole`, maps.sole, .85))
+      const parts = [upperMesh, soleMesh]
+      if (built.sock) {
+        const sockMaterial = material(`NPC-${spec.id}-sock`, null, .97); sockMaterial.color.set(0xe6e6e1)
+        parts.push(skinnedPart(body, `NPC-${spec.id}-sock`, built.sock, sockMaterial))
+      }
+      shoeMeshes.set(spec.id, parts)
+      if (!want(spec.id)) continue
+      add(upperMesh, `Trainer upper on a last (${spec.style})`); add(soleMesh, `Cupsole/midsole (${spec.style})`); if (parts[2]) add(parts[2], 'Sports sock')
+      bindings[spec.id] = { slot: 'shoes', meshes: parts.map(m => m.name), hides: ['body-covered-shoes'], tint: { [`NPC-${spec.id}-main`]: 'main', [`NPC-${spec.id}-sole`]: 'sole' } }
       continue
     }
     const [upper, sole] = buildFootwearGeometries(body, spec.shape)
@@ -90,7 +107,9 @@ async function build() {
     add(upperMesh, `Foot-bound lofted footwear (${spec.style})`); add(soleMesh, `Foot-bound lofted sole (${spec.style})`)
     bindings[spec.id] = { slot: 'shoes', meshes: [upperMesh.name, soleMesh.name], hides: ['body-covered-shoes'], tint: { [`NPC-${spec.id}-main`]: 'main', [`NPC-${spec.id}-sole`]: 'sole' } }
   }
-  const shoeLayers = ['sho-002-runner', 'sho-004-high-top'].flatMap(id => shoeMeshes.get(id) ?? [])
+  // Trouser hems drape onto a low trainer (the runner on its last), resting on it (6 mm, not the skin's 2.2 cm). The high-tops' shafts hug the leg, so a
+  // hem falls round them; draping on the shaft held every hem up off the shoe.
+  const shoeLayers = ['sho-002-runner'].flatMap(id => shoeMeshes.get(id) ?? [])
 
   // ---- Trousers: four-panel pattern, original compiler/solver ----
   let straightJeans: THREE.SkinnedMesh | undefined

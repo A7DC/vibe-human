@@ -106,7 +106,7 @@ export async function authorUpstreamTrousers(root: THREE.Object3D, body: THREE.S
     const layerParents = (options.underLayers ?? []).map(layer => ({ layer, parent: layer.parent }))
     for (const { layer } of layerParents) body.parent!.add(layer)
     root.updateMatrixWorld(true)
-    const layerCollider = options.underLayers?.length ? rebuildAvatarMeshCollider(options.underLayers, null, { id: 'trouser.layer', skinOffset: .022, garmentThickness: .008, friction: .74, cellSize: .09, triangleStride: 1 }) : null
+    const layerCollider = options.underLayers?.length ? rebuildAvatarMeshCollider(options.underLayers, null, { id: 'trouser.layer', skinOffset: .006, garmentThickness: .005, friction: .74, cellSize: .09, triangleStride: 1 }) : null
     for (const { layer, parent } of layerParents) { layer.removeFromParent(); parent?.add(layer) }
     const snapshot = { version: 1, proxies: [], meshColliders: [collider.snapshot], ...(layerCollider ? { lowResMeshPatches: [{ ...layerCollider.snapshot, region: 'pelvis' as const }] } : {}) }
     const clearance = () => {
@@ -175,6 +175,16 @@ export async function authorUpstreamTrousers(root: THREE.Object3D, body: THREE.S
         combined.set(index, (combined.get(index) ?? 0) + weight * (1 - pelvisBlend))
       }
       combined.set(pelvis, (combined.get(pelvis) ?? 0) + pelvisBlend)
+      if (![...combined.values()].some(w => w > 0)) {
+        // A fold drawn across toward the other leg (a baggy cuff gathered round the shoe) is nearest only that
+        // leg's skin: give it this leg's mirror bones instead of the other leg's.
+        for (let c = 0; c < 4; c++) {
+          const index = simJoints.array[i * 4 + c], weight = simWeights.array[i * 4 + c], name = body.skeleton.bones[index].name
+          const mirrorName = name.replace(/(\.?)(L|R)$/, (_, dot, side) => dot + (side === 'L' ? 'R' : 'L')), mirror = body.skeleton.bones.findIndex(bone => bone.name === mirrorName)
+          const use = mirror >= 0 && boneX[mirror] * sign >= -.001 ? mirror : index
+          combined.set(use, (combined.get(use) ?? 0) + weight)
+        }
+      }
       const weights = [...combined].filter(pair => pair[1] > 0).sort((a,b) => b[1] - a[1]).slice(0,4)
       const sum = weights.reduce((total, pair) => total + pair[1], 0)
       if (!(sum > 0)) throw new Error(`No ipsilateral rig weights for trouser particle ${i}`)
