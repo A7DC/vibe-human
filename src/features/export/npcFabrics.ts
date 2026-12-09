@@ -41,9 +41,9 @@ function polyDistance(px: number, py: number, poly: Poly) {
  * Topstitching: a dashed thread line `at` (native units, ~2× metres) from an edge, as on real
  * sportswear (6 mm beside seams, just above rib bands). Dashes run along the panel (X + Y phase).
  */
-function topstitch(distance: number, at: number, X: number, Y: number) {
+function topstitch(distance: number, at: number, X: number, Y: number, depth = .74) {
   if (Math.abs(distance - at) > .0022) return 1
-  return ((((X + Y) / .014) % 1 + 1) % 1) < .62 ? .74 : 1
+  return ((((X + Y) / .014) % 1 + 1) % 1) < .62 ? depth : 1
 }
 
 /** Panel edges as native-unit polylines (pattern unit .004; y grows downward). */
@@ -118,8 +118,8 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
       shade *= .66 + .34 * Math.pow(loft, .55)
       if (c < .035 || c > .965) shade *= .72
     }
-    if (d.seam < .004 || d['sleeve-top'] < .004) shade *= .9
-    if (d.seam > .004 && d.seam < .009 && !fabric.quilt) shade *= .96
+    // No dark band on the edge itself: the garment's UV seam wobbles across it by a few texels, and the
+    // close-up cloth embossed that into a jagged ridge along every shoulder. The topstitching inside shows the seam.
     const rib = (width: number | undefined, distance: number, across: number) => {
       if (!width || distance > width) return
       shade *= .86 + .07 * (across % 2 === 0 ? 1 : -1)
@@ -136,7 +136,9 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
     if (!fabric.rib?.neck && d.neck < .006) shade *= .9
     // Baked topstitching (the close-up player garments and the crowd share these maps).
     if (!fabric.quilt) {
-      shade *= topstitch(d.seam, .012, X, Y) * topstitch(d['sleeve-top'], .012, X, Y)
+      // Seam topstitching is faint: at the atlas' density a full-depth dash row either side of the shoulder
+      // seam read as a row of teeth in the close-up relief.
+      shade *= topstitch(d.seam, .012, X, Y, .955) * topstitch(d['sleeve-top'], .012, X, Y, .955)
       for (const [kind, width] of [['hem', fabric.rib?.hem], ['cuff', fabric.rib?.cuff], ['neck', fabric.rib?.neck]] as const) {
         if (width) shade *= topstitch(d[kind], width + .008, X, Y)
         else if (kind !== 'neck') shade *= topstitch(d[kind], .018, X, Y) * topstitch(d[kind], .028, X, Y)
