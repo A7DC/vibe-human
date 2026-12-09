@@ -296,26 +296,49 @@ function buildShoeOnLast(body: THREE.SkinnedMesh, p: LastProfile) {
     // and tucks below it (a loafer's top line sits ~6 cm under a trainer's padded collar).
     let collarY = Infinity
     for (let t = 0; t <= p.throat; t += .01) collarY = Math.min(collarY, Math.min(curve(p.collar, t), p.sole === 'cup' ? collarCap : Infinity) * L)
+    // The sock's half-width round the ankle (the leg's widest 5 mm band 5-9 cm above the top line, about its
+    // centre, let out like the sock: buildSock holds this width down into the shoe). A dress shoe's top line
+    // grips the foot (photos from behind and the side): the quarters curve in to it instead of gaping round
+    // a sock half their width.
+    let ankleHalf = 0, heelBack = Infinity
+    if (p.sole === 'welt' && Number.isFinite(collarY)) for (let i = 0; i < src.count; i++) {
+      const y = src.getY(i), x = src.getX(i)
+      if (Math.sign(x) !== foot.sign || Math.abs(x) > .5) continue
+      if (y >= collarY + .05 && y <= collarY + .09) ankleHalf = Math.max(ankleHalf, Math.abs(x - legCx))
+      if (y >= collarY && y <= collarY + .04) heelBack = Math.min(heelBack, src.getZ(i))
+    }
+    // The heel counter's top comes forward onto the back of the sock (6 mm of knit, 2 mm of give), so from
+    // behind the sock goes straight into the shoe instead of standing in front of a gap.
+    const counterBack = Number.isFinite(heelBack) ? Math.max(z0, heelBack - .006 - .002) : z0
+    const counterEnd = z0 + .2 * L
+    const hugHalf = ankleHalf > 0 ? ankleHalf * (1 + SOCK_EASE) + .006 + .004 : Infinity
     sockFits.push({ sign: foot.sign, cx: legCx, cz: legCz, collarY, scaleX: Math.min(1, (collarHalf - .006) / ((legMaxX - legMinX) / 2)), scaleZ,
       // Keep a point of the sock inside the shoe's opening: within the heel cup and throat lengthwise and
       // inside the collar's width at that point.
       opening: (z: number) => {
-        const zc = Math.max(z0 + .035 * L, Math.min(z0 + (p.throat - .03) * L, z)), t = (zc - z0) / L
+        const zc = Math.max(Math.max(z0 + .035 * L, counterBack + .004), Math.min(z0 + (p.throat - .03) * L, z)), t = (zc - z0) / L
         return { c: centreLine(t), half: .93 * halfWidth(p, Math.max(t, .12)) * L * k - .004 - p.pad * L, z: zc }
       },
       inside: (x: number, z: number) => {
-        const zc = Math.max(z0 + .035 * L, Math.min(z0 + (p.throat - .03) * L, z)), t = (zc - z0) / L
+        const zc = Math.max(Math.max(z0 + .035 * L, counterBack + .004), Math.min(z0 + (p.throat - .03) * L, z)), t = (zc - z0) / L
         // The inside of the leather (a few mm in from the outer wall), not a narrow channel: 72% squeezed the ankle.
         // Width of the heel cup a little forward of its back curve: the very back of the outline closes to a
         // point, and clamping there pinched the heel into the shoe (seen from behind).
         const half = .93 * halfWidth(p, Math.max(t, .12)) * L * k - .004 - p.pad * L, c = centreLine(t)
-        return [Math.max(c - half, Math.min(c + half, x)), zc]
+        const lo = Math.max(c - half, legCx - hugHalf + .004), hi = Math.min(c + half, legCx + hugHalf - .004)
+        return [Math.max(lo, Math.min(hi, x)), zc]
       } })
     const medial = -foot.sign // toward the body's midline
     const wMax = Math.max(...widths) * L * k
     // Lean the heel a little toward the ankle (capped: a real heel stays nearly in line with the ball).
-    const heelCx = Number.isFinite(legMinX) ? cx + Math.max(-.015 * L, Math.min(.015 * L, (legMinX + legMaxX) / 2 - cx)) : cx
-    const centreLine = (t: number) => { const b = Math.max(0, Math.min(1, (t - .3) / .35)); return heelCx + (cx - heelCx) * b * b * (3 - 2 * b) + medial * curve(MEDIAL, t) * L }
+    // A dress shoe's heel cup sits under the ankle (this body's toes turn out, so the ball is ~3.5 cm outside
+    // it: capping the lean left the cup gaping on the outside and the sock squeezed against the inside wall).
+    const heelCx = !Number.isFinite(legMinX) ? cx : p.sole === 'welt' ? legCx : cx + Math.max(-.015 * L, Math.min(.015 * L, (legMinX + legMaxX) / 2 - cx))
+    // Dress shoes run straight from the heel (under the ankle) through the ball, turned out with the foot;
+    // blending heel to ball between .3 and .65 bent them like a banana.
+    const centreLine = p.sole === 'welt'
+      ? (t: number) => heelCx + (cx - heelCx) * t / .65 + medial * curve(MEDIAL, t) * L
+      : (t: number) => { const b = Math.max(0, Math.min(1, (t - .3) / .35)); return heelCx + (cx - heelCx) * b * b * (3 - 2 * b) + medial * curve(MEDIAL, t) * L }
     // ---- Upper: per station 2K(+2F) points, right wall (+x side) bottom to top, [rolled collar], then left wall top to bottom.
     const uStart = upper.positions.length / 3
     const section = (t: number, w: number) => {
@@ -353,6 +376,18 @@ function buildShoeOnLast(body: THREE.SkinnedMesh, p: LastProfile) {
         // The heel counter leans in as it rises (a cupped back, not a flat wall).
         const lean = open && t < .2 ? a * a * p.heelLean * L * (1 - t / .2) : 0
         let wx = x, hug = 0, legX = NaN
+        if (open && Number.isFinite(hugHalf)) {
+          // The top line curves in to the sock: full last width low down, the sock's width (plus leather) at the top.
+          const need = side > 0 ? legCx + hugHalf - c : c - (legCx - hugHalf)
+          const q = Math.max(0, Math.min(1, (a - .35) / .65)), f = (p.throat - t) / .06
+          const blend = q * q * (3 - 2 * q) * Math.max(0, Math.min(1, f))
+          if (need < x) wx = x + (Math.max(need, .25 * x) - x) * blend
+        }
+        let zTop = z
+        if (open && counterBack > z0 && z < counterEnd) {
+          const q = Math.max(0, Math.min(1, (a - .35) / .65)), mapped = counterBack + (z - z0) * (counterEnd - counterBack) / (counterEnd - z0)
+          zTop = z + (mapped - z) * q * q * (3 - 2 * q)
+        }
         if (p.shaft && t < .3) {
           // The back of the shaft leans in to hug the Achilles instead of standing a hand's width behind it.
           const leg = legAt(y)
@@ -372,7 +407,7 @@ function buildShoeOnLast(body: THREE.SkinnedMesh, p: LastProfile) {
             }
           }
         }
-        return [c + side * wx, y, z + Math.max(lean, hug), cup ? (1 - arcAt(th)) * wMax : wx, legX]
+        return [c + side * wx, y, Math.max(zTop, z + Math.max(lean, hug)), cup ? (1 - arcAt(th)) * wMax : wx, legX]
       }
       /** The section angle whose unwrapped distance from the top centre line is `s` (0 top, 1 sole). */
       const angleAt = (s: number) => { let lo = 0, hi = Math.PI / 2; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (1 - arcAt(m) > s) lo = m; else hi = m } return (lo + hi) / 2 }
@@ -585,6 +620,14 @@ function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
     for (let y = fit.collarY + .05; y <= fit.collarY + .09; y += .005) w = Math.max(w, spread.get(`${fit.sign}:${band(y)}`) ?? 0)
     ankleHalf.set(fit.sign, w)
   }
+  // How far the heel reaches behind the leg's centre round the top line (the heel bone, which the shoe's
+  // counter is fitted to): below the ankle bones the sock rounds out to it.
+  const heelHalf = new Map<number, number>()
+  for (const v of order) {
+    const fit = fits.find(f => f.sign === Math.sign(pos.getX(v))); if (!fit) continue
+    const y = pos.getY(v); if (y < fit.collarY || y > fit.collarY + .04) continue
+    heelHalf.set(fit.sign, Math.max(heelHalf.get(fit.sign) ?? 0, fit.cz - pos.getZ(v) + .006))
+  }
   order.forEach((v, i) => {
     // Knit stands 6 mm (native) off the skin by the shoe and hugs it at the welt, so no step shows there.
     const above = Math.max(0, Math.min(1, (pos.getY(v) - .3) / Math.max(.01, sockTop - .3)))
@@ -611,8 +654,16 @@ function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
       const c = fit.collarY, hold = (ankleHalf.get(fit.sign) ?? 0) * (1 + SOCK_EASE)
       const q0 = Math.max(0, Math.min(1, (c + .06 - y) / .04)), q = q0 * q0 * (3 - 2 * q0)
       if (q > 0 && hold > 0) {
-        const ax = x - fit.cx, az = z - fit.cz, d = Math.hypot(ax, az) || 1, want = hold * Math.abs(ax) / d
-        if (Math.abs(ax) < want) x = fit.cx + Math.sign(ax || 1) * (Math.abs(ax) + (want - Math.abs(ax)) * q)
+        const ax = x - fit.cx, az = z - fit.cz, d = Math.hypot(ax, az) || 1, hb = heelHalf.get(fit.sign) ?? 0
+        if (az < 0 && hb > 0) {
+          // Behind the leg's centre: out to a rounded heel (ankle-bone width, heel-bone depth), so from behind
+          // the sock fills the heel cup instead of narrowing to the Achilles tendon.
+          const re = 1 / Math.hypot(ax / d / hold, az / d / hb)
+          if (d < re) { const g = (d + (re - d) * q) / d; x = fit.cx + ax * g; z = fit.cz + az * g }
+        } else {
+          const want = hold * Math.abs(ax) / d
+          if (Math.abs(ax) < want) x = fit.cx + Math.sign(ax || 1) * (Math.abs(ax) + (want - Math.abs(ax)) * q)
+        }
       }
       // Over the last 2.5 cm it eases inside the shoe's opening, and below the top line stays in the leather.
       const b = Math.max(0, Math.min(1, (c + .025 - y) / .025)), e = b * b * (3 - 2 * b)
