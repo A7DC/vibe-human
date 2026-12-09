@@ -70,6 +70,8 @@ function baseShade(base: TopFabric['base'] | TrouserFabric['base'], x: number, y
     case 'twill': return 238 + (((x + y * 2) % 5) < 2 ? 2.5 : -1.5) + (hash(x >> 3, y) - .5) * 2
     case 'denim': return 214 + (((x + y * 2) % 6) < 3 ? 7 : -5) + (hash(x, 0) - .5) * 8 + (hash(x >> 1, y >> 4) - .5) * 6
     case 'jersey': return 238 + (hash(x, y) - .5) * 3 + ((x % 2) ? 1 : -1)
+    case 'suiting': return 240 + (((x + y) % 4) < 2 ? 1.2 : -1.2) + (hash(x >> 2, y >> 2) - .5) * 1.5 // fine worsted twill
+    case 'cord': { const w = x % 5; return 236 + (w === 0 ? -9 : w === 1 || w === 4 ? -3 : 3) + (hash(x >> 2, y >> 3) - .5) * 4 } // wales run down the leg
   }
 }
 
@@ -258,7 +260,10 @@ export function paintTrouserFabric(geometry: THREE.BufferGeometry, panels: Recor
     const panel = panels[id]; if (!panel) throw new Error(`Missing trouser panel ${id}`)
     const polys = panelPolylines(panel, edge => edge === 'waist' ? 'waist' : edge === 'hem' ? 'hem' : edge.startsWith('outer') ? 'outer' : edge.startsWith('inner') ? 'inner' : 'rise')
     const bounds = panelBounds(panel), point = (key: string) => ({ x: panel.points[key].x * .004, y: panel.points[key].y * .004 })
-    return { id, polys, bounds, front: id.endsWith('front'), sign: id.startsWith('negative') ? -1 : 1, waistInner: point('waist-inner'), waistOuter: point('waist-outer'), hip: point('hip'), crotch: point('crotch'), riseTop: point('rise') }
+    // Pattern points are stored with y down; the painter measures height up from the floor.
+    const up = (key: string) => { const p = point(key); return { x: p.x, y: -p.y } }
+    return { id, polys, bounds, front: id.endsWith('front'), sign: id.startsWith('negative') ? -1 : 1, waistInner: point('waist-inner'), waistOuter: point('waist-outer'), hip: up('hip'), crotch: up('crotch'), riseTop: point('rise'),
+      kneeOuter: up('outer-knee'), kneeInner: up('inner-knee'), hemOuter: up('hem-outer'), hemInner: up('hem-inner') }
   })
   const trimRaster = new Uint8Array(size * size), trimShade = new Uint8Array(size * size), pocketRaster = new Uint8Array(size * size), pocketShade = new Uint8Array(size * size)
   const shadeAt = (px: number, py: number) => {
@@ -291,8 +296,20 @@ export function paintTrouserFabric(geometry: THREE.BufferGeometry, panels: Recor
       shade *= topstitch(d.waist, band + .008, X, Y)
       if (!fabric.elasticWaist) for (const f of [.18, .78]) { const lx = panel.waistInner.x + (panel.waistOuter.x - panel.waistInner.x) * f; if (Math.abs(X - lx) < .012 && d.waist < band + .012) shade *= Math.abs(Math.abs(X - lx) - .012) < .004 ? .75 : .97 }
     }
+    if (fabric.crease && d.waist > band + .03 && d.hem > .01) {
+      // The pressed crease: midway between the seams, a bright fold with a soft shadow beside it.
+      const along = (a: { x: number; y: number }, b: { x: number; y: number }, ky: number) => a.x + (b.x - a.x) * (a.y - ky) / (a.y - b.y)
+      const outerX = (ky: number) => ky > panel.kneeOuter.y ? along(panel.hip, panel.kneeOuter, ky) : along(panel.kneeOuter, panel.hemOuter, ky)
+      const innerX = (ky: number) => ky > panel.kneeInner.y ? along(panel.crotch, panel.kneeInner, ky) : along(panel.kneeInner, panel.hemInner, ky)
+      if (height < 1.62) {
+        const off = Math.abs(X - (outerX(height) + innerX(height)) / 2)
+        if (off < .003) shade *= 1.07; else if (off < .009) shade *= .95
+      }
+    }
     // Hem.
-    if (fabric.cuffRib) {
+    if (fabric.turnUp) {
+      if (d.hem < fabric.turnUp) { shade *= .97; if (Math.abs(d.hem - fabric.turnUp) < .004) shade *= .78 }
+    } else if (fabric.cuffRib) {
       if (d.hem < fabric.cuffRib) { shade *= .85 + .07 * (px % 2 ? 1 : -1); if (Math.abs(d.hem - fabric.cuffRib) < .004) shade *= .82 }
       shade *= topstitch(d.hem, fabric.cuffRib + .008, X, Y)
     } else {
