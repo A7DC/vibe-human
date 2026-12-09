@@ -654,6 +654,13 @@ export function paintHat(kind: HatSpec['kind'], name: string) {
     // Peaked hats share six-panel construction (a camp cap has five); the peak sits at u=.5 when reversed.
     const peaked = kind !== 'bucket' && kind !== 'bell'
     const back = kind === 'reversed' ? 0 : .5
+    if (kind === 'visor' && v < .7) {
+      // Visor band: plain twill, stitched along both edges, an elastic strip at the back.
+      let tone = baseShade('twill', x, y)
+      if (Math.abs(v - .012) < .008 || Math.abs(v - .16) < .008) tone *= .84
+      if (Math.abs(u - .5) < .08) tone *= .9
+      return tone
+    }
     if (v < .7) {
       let tone = baseShade(kind === 'bell' ? 'fleece' : 'twill', x, y)
       const panels = kind === 'camp' ? 5 : peaked ? 6 : 4

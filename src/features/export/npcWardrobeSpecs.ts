@@ -362,16 +362,16 @@ export const NPC_SHOES: ShoeSpec[] = [
 ]
 
 export const NPC_HATS: HatSpec[] = [
-  { id: 'hat-001-cap', name: 'Baseball cap', kind: 'cap', cut: { front: 3.4, side: 3.335, back: 3.29 }, pad: { edge: .018, crown: .028 }, roughness: .95 },
-  { id: 'hat-002-beanie', name: 'Beanie', kind: 'beanie', cut: { front: 3.41, side: 3.28, back: 3.2 }, pad: { edge: .024, crown: .055 }, roughness: .99 },
+  { id: 'hat-001-cap', name: 'Baseball cap', kind: 'cap', cut: { front: 3.36, side: 3.315, back: 3.28 }, pad: { edge: .018, crown: .04 }, roughness: .95 },
+  { id: 'hat-002-beanie', name: 'Beanie', kind: 'beanie', cut: { front: 3.385, side: 3.25, back: 3.2 }, pad: { edge: .024, crown: .055 }, roughness: .99 },
   { id: 'hat-003-bucket', name: 'Bucket hat', kind: 'bucket', cut: { front: 3.4, side: 3.365, back: 3.33 }, pad: { edge: .026, crown: .04 }, roughness: .95 },
-  { id: 'hat-004-flat-peak', name: 'Flat-peak fitted cap', kind: 'flatpeak', cut: { front: 3.42, side: 3.345, back: 3.30 }, pad: { edge: .018, crown: .04 }, roughness: .95 },
-  { id: 'hat-005-reversed-cap', name: 'Cap worn backwards', kind: 'reversed', cut: { front: 3.32, side: 3.30, back: 3.30 }, pad: { edge: .018, crown: .028 }, roughness: .95 },
-  { id: 'hat-006-visor', name: 'Sports visor', kind: 'visor', cut: { front: 3.39, side: 3.33, back: 3.28 }, pad: { edge: .02, crown: .02 }, roughness: .9 },
-  { id: 'hat-007-bobble-hat', name: 'Bobble hat', kind: 'bobble', cut: { front: 3.41, side: 3.28, back: 3.2 }, pad: { edge: .024, crown: .06 }, roughness: .99 },
+  { id: 'hat-004-flat-peak', name: 'Flat-peak fitted cap', kind: 'flatpeak', cut: { front: 3.375, side: 3.325, back: 3.285 }, pad: { edge: .018, crown: .04 }, roughness: .95 },
+  { id: 'hat-005-reversed-cap', name: 'Cap worn backwards', kind: 'reversed', cut: { front: 3.32, side: 3.30, back: 3.30 }, pad: { edge: .018, crown: .04 }, roughness: .95 },
+  { id: 'hat-006-visor', name: 'Sports visor', kind: 'visor', cut: { front: 3.39, side: 3.33, back: 3.28 }, pad: { edge: .03, crown: .03 }, roughness: .9 },
+  { id: 'hat-007-bobble-hat', name: 'Bobble hat', kind: 'bobble', cut: { front: 3.385, side: 3.25, back: 3.2 }, pad: { edge: .024, crown: .06 }, roughness: .99 },
   { id: 'hat-008-fisherman-beanie', name: 'Short fisherman beanie', kind: 'beanie', cut: { front: 3.44, side: 3.36, back: 3.28 }, pad: { edge: .02, crown: .03 }, roughness: .99 },
   { id: 'hat-009-bell-hat', name: 'Bell-crown hat', kind: 'bell', cut: { front: 3.37, side: 3.33, back: 3.30 }, pad: { edge: .03, crown: .075 }, roughness: .98 },
-  { id: 'hat-010-camp-cap', name: 'Five-panel camp cap', kind: 'camp', cut: { front: 3.43, side: 3.37, back: 3.32 }, pad: { edge: .016, crown: .022 }, roughness: .93 },
-  { id: 'hat-011-trucker-cap', name: 'Mesh-back trucker cap', kind: 'trucker', cut: { front: 3.40, side: 3.335, back: 3.29 }, pad: { edge: .02, crown: .045 }, roughness: .95 },
+  { id: 'hat-010-camp-cap', name: 'Five-panel camp cap', kind: 'camp', cut: { front: 3.37, side: 3.32, back: 3.285 }, pad: { edge: .016, crown: .03 }, roughness: .93 },
+  { id: 'hat-011-trucker-cap', name: 'Mesh-back trucker cap', kind: 'trucker', cut: { front: 3.36, side: 3.315, back: 3.28 }, pad: { edge: .02, crown: .045 }, roughness: .95 },
 ]
 
