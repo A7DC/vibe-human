@@ -377,6 +377,51 @@ export function paintCollar(spec: CollarSpec, name: string, tipping = false) {
   })
 }
 
+/** Dress-shoe uppers (npcDressShoes): v = heel (0) to toe (1) along the last, side = |u-.5| from the
+ * centre line out to the welt (.5 at the ball). Polished leather with seams drawn as a fine dark groove
+ * beside a light catch-light, as they read on the reference photos. */
+function dressUpperTone(style: 'derby' | 'loafer', x: number, y: number) {
+  const u = (x + .5) / 256, v = (y + .5) / 256, side = Math.abs(u - .5)
+  let tone = 244
+  // A seam line at signed distance d (in texture units): groove then a highlight.
+  const seam = (d: number, stitches = true) => {
+    if (Math.abs(d) < .0045) return 150
+    if (d > .0045 && d < .009) return 252
+    if (stitches && d < -.0065 && d > -.011 && (x + y) % 4 < 2) return 196
+    return 0
+  }
+  const put = (t: number) => { if (t) tone = t }
+  if (style === 'derby') {
+    // Cap toe: straight across the top at .82, running back down the sides to the welt.
+    const cap = .815 - side * side * .45
+    put(seam(v - cap))
+    if (v > cap + .014 && v < cap + .024 && (x % 5 < 2) && (y % 5 < 2)) tone = 168 // punched medallion line
+    // Quarters (open lacing): their front edge leaves the facing at v=.6 and curves back to the welt at v=.47.
+    const quarterEdge = .6 - Math.min(1, Math.max(0, (side - .07) / .4)) ** 1.4 * .13
+    if (side > .07) put(seam(quarterEdge - v))
+    // Facings either side of a darker tongue, five pairs of eyelets, laces crossing straight across.
+    if (side < .085 && v > .36 && v < .6) tone = 232
+    if (side < .03 && v > .34 && v < .6) tone = 205 // tongue between the facings
+    if (Math.abs(side - .085) < .006 && v > .36 && v < .6) tone = 140
+    for (let i = 0; i < 5; i++) {
+      const row = .385 + i * .05
+      if (Math.abs(side - .058) < .012 && Math.abs(v - row) < .012) tone = 80 // eyelet
+      if (side < .058 && Math.abs(v - row) < .008) tone = 70 // lace bar
+    }
+  } else {
+    // Penny loafer: the moccasin apron (a U on top of the vamp, raised hand-stitched seam)...
+    const apron = Math.hypot(side / .3, Math.max(0, v - .62) / .25)
+    if (v > .47) put(seam(apron - 1, false))
+    if (v > .47 && Math.abs(apron - 1) < .012 && (x + y) % 3 === 0) tone = 205 // stitch beading
+    // ...the saddle strap across the throat with its slot...
+    if (side < .33 && v > .47 && v < .545) { tone *= .9; if (Math.abs(v - .47) < .004 || Math.abs(v - .545) < .004) tone = 150 }
+    if (side < .1 && Math.abs(v - .505 - side * side * 1.5) < .008) tone = 70
+  }
+  // Polished toe and heel: brighter where the leather is burnished.
+  if (v > .86) tone = Math.min(255, tone + (v - .86) * 40)
+  return tone
+}
+
 /** Footwear: uppers use the plan-view UVs (u lateral, v heel→toe); soles use cylindrical UVs
  * (u around the foot from the outside, heel at u≈.75; v up the sole). */
 export function paintShoe(style: ShoeStyle, name: string) {
@@ -384,33 +429,20 @@ export function paintShoe(style: ShoeStyle, name: string) {
   const sporty = style === 'runner' || style === 'bubble' || style === 'trail' || style === 'tech'
   const tall = style === 'hightop' || style === 'basketball' || style === 'boot'
   const dress = style === 'derby' || style === 'loafer'
-  const upper = greyTexture(`${name}-upper`, 128, 128, (x, y) => {
+  const upper = greyTexture(`${name}-upper`, dress ? 256 : 128, dress ? 256 : 128, (x, y) => {
+    if (dress) return dressUpperTone(style as 'derby' | 'loafer', x, y)
     const u = (x + .5) / 128, v = (y + .5) / 128, side = Math.abs(u - .5)
     let tone = suede ? 228 + (hash(x >> 1, y >> 1) - .5) * (style === 'boot' ? 16 : 10)
       : style === 'runner' || style === 'bubble' ? 236 + ((x + y) % 4 === 0 ? -14 : 0)
       : style === 'tech' ? 238 + (y % 3 === 0 ? -10 : 0)
       : style === 'plimsoll' ? 240 + (((x + y) % 2) ? 3 : -3)
-      : dress ? 246 + (hash(x >> 2, y >> 2) - .5) * 2
       : 249
-    if (style === 'derby') {
-      // Closed derby lacing: narrow facings, three pairs of small eyelets, thin laces.
-      if (side < .11 && v > .46 && v < .7) tone = 232
-      if (side > .1 && side < .118 && v > .47 && v < .69) tone = 170
-      for (const row of [.52, .58, .64]) { if (side < .09 && Math.abs(v - row) < .006) tone = 120; if (Math.abs(side - .085) < .012 && Math.abs(v - row) < .012) tone = 150 }
-    } else if (style !== 'loafer') {
+    {
       const laceStart = tall ? .3 : .38
       if (side < .17 && v > laceStart && v < .76) tone = suede ? 214 : 222
       if (side > .15 && side < .18 && v > laceStart + .02 && v < .75) tone = 180
       const rows = tall ? [.36, .44, .52, .6, .68] : style === 'plimsoll' ? [.5, .58, .66] : [.46, .54, .62, .7]
       for (const row of rows) if (side < .15 && (Math.abs(v - row - (u - .5) * .2) < .009 || Math.abs(v - row + (u - .5) * .2) < .009)) tone = 128
-    }
-    if (style === 'derby' && Math.abs(v - (.86 - side * side * .3)) < .02 && x % 3 === 0 && y % 3 === 0) tone = 150 // brogue punching along the toe cap
-    if (style === 'loafer') {
-      // Moccasin apron round the vamp, and the penny strap with its slot.
-      const r = Math.hypot((u - .5) / .21, (v - .72) / .18)
-      if (Math.abs(r - 1) < .05 && v > .56) tone = (x + y) % 3 ? 165 : 210
-      if (side < .25 && v > .5 && v < .565) { tone *= .86; if (Math.abs(v - .5) < .006 || Math.abs(v - .565) < .006) tone = 150 }
-      if (side < .07 && Math.abs(v - .532) < .011) tone = 95
     }
     if (Math.abs(v - (.84 - side * side * .3)) < .009) tone = 184 // toe cap seam
     if (style === 'classic' || tall || style === 'court') { if (v > .86 && (x % 5 === 0) && (y % 5 === 0)) tone = 200 }

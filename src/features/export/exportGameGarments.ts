@@ -353,15 +353,53 @@ export const CLASSIC_TRAINER_SPEC: ShoeSpec = {
 
 /** Data-driven foot-bound footwear geometry: [upper, sole], each weighted only
  * to the approved DEF-foot bones with box-scaled build correctives. */
-export function buildFootwearGeometries(body: THREE.SkinnedMesh, spec: ShoeSpec): [THREE.BufferGeometry, THREE.BufferGeometry] {
+export type FootFrame = { sign: number; indices: number[]; bounds: THREE.Box3; bone: number }
+/** Each foot's rest-pose vertices, bounds and DEF-foot bone (native human5 T-pose coordinates, +Z toe). */
+export function footFrames(body: THREE.SkinnedMesh): FootFrame[] {
   const source = body.geometry.getAttribute('position')
-  const feet = [-1, 1].map(sign => {
+  return [-1, 1].map(sign => {
     const indices: number[] = [], bounds = new THREE.Box3()
     for (let i = 0; i < source.count; i++) if (source.getY(i) < .23 && Math.sign(source.getX(i)) === sign) { indices.push(i); bounds.expandByPoint(new THREE.Vector3(source.getX(i), source.getY(i), source.getZ(i))) }
     const bone = body.skeleton.bones.findIndex(bone => bone.name === THREE.PropertyBinding.sanitizeNodeName(`DEF-foot.${sign > 0 ? 'L' : 'R'}`) || bone.name === `DEF-foot.${sign > 0 ? 'L' : 'R'}`)
     if (bone < 0 || !indices.length) throw new Error('Approved foot bones/vertices missing')
     return { sign, indices, bounds, bone }
   })
+}
+
+/** Finish foot-bound footwear: every vertex rigid to its foot's bone (owner = index into feet), with
+ * box-scaled build correctives so the shoe follows foot morphs. */
+export function footBoundGeometry(body: THREE.SkinnedMesh, feet: FootFrame[], positions: number[], uv: number[], indices: number[], owner: number[]) {
+  const source = body.geometry.getAttribute('position')
+  const joints: number[] = [], weights: number[] = []
+  for (const f of owner) { joints.push(feet[f].bone, 0, 0, 0); weights.push(1, 0, 0, 0) }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(joints, 4)); geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4)); geometry.setIndex(indices)
+  geometry.morphTargetsRelative = true
+  geometry.morphAttributes.position = (body.geometry.morphAttributes.position ?? []).map(morph => {
+    const targetBounds = feet.map(foot => {
+      const bounds = new THREE.Box3()
+      for (const i of foot.indices) bounds.expandByPoint(new THREE.Vector3(morph.getX(i) + (body.geometry.morphTargetsRelative ? source.getX(i) : 0), morph.getY(i) + (body.geometry.morphTargetsRelative ? source.getY(i) : 0), morph.getZ(i) + (body.geometry.morphTargetsRelative ? source.getZ(i) : 0)))
+      return bounds
+    })
+    const delta = new Float32Array(positions.length)
+    owner.forEach((footIndex, i) => {
+      const foot = feet[footIndex], baseSize = foot.bounds.getSize(new THREE.Vector3()), targetSize = targetBounds[footIndex].getSize(new THREE.Vector3())
+      const baseCentre = foot.bounds.getCenter(new THREE.Vector3()), targetCentre = targetBounds[footIndex].getCenter(new THREE.Vector3())
+      for (let c = 0; c < 3; c++) {
+        const ratio = targetSize.getComponent(c) / Math.max(.001, baseSize.getComponent(c))
+        delta[i * 3 + c] = targetCentre.getComponent(c) + (positions[i * 3 + c] - baseCentre.getComponent(c)) * ratio - positions[i * 3 + c]
+      }
+    })
+    return new THREE.BufferAttribute(delta, 3)
+  })
+  geometry.computeVertexNormals(); geometry.computeBoundingBox(); geometry.computeBoundingSphere()
+  return geometry
+}
+
+export function buildFootwearGeometries(body: THREE.SkinnedMesh, spec: ShoeSpec): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const source = body.geometry.getAttribute('position')
+  const feet = footFrames(body)
   // Body cross-section bounds near a height, per foot side, for fitted rings.
   const sectionBounds = (sign: number, y: number) => {
     // Sparse shin topology: widen the band until the section has enough samples.

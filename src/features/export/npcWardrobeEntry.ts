@@ -14,6 +14,7 @@ import { NPC_BOTTOMS, NPC_HATS, NPC_SHOES, NPC_TOPS, type GarmentSlot, type Tint
 import { armAxis, buildCollarBand, buildMaskOverlay, pruneZeroMorphs, puffGarment } from './npcGarmentTools'
 import { greyTexture, packTopAtlas, paintCollar, paintHat, paintShoe, paintTopFabric, paintTrouserFabric } from './npcFabrics'
 import { buildHatGeometry } from './npcHats'
+import { buildDressShoe } from './npcDressShoes'
 
 /**
  * NPC wardrobe export: ONE GLB holding the approved body regions, head, eyes,
@@ -60,6 +61,20 @@ async function build() {
   for (const spec of NPC_SHOES) {
     if (!want(spec.id) && !(spec.id === 'sho-002-runner' || spec.id === 'sho-004-high-top')) continue
     statusLine(`${spec.id}…`)
+    if (spec.style === 'derby' || spec.style === 'loafer') {
+      // Leather shoes on a last, with a dark sock above the low top line (npcDressShoes).
+      const built = buildDressShoe(body, spec.style)
+      const maps = paintShoe(spec.style, `NPC-${spec.id}`)
+      const upperMesh = skinnedPart(body, `NPC-${spec.id}`, built.upper, material(`NPC-${spec.id}-main`, maps.upper, spec.roughness))
+      const soleMesh = skinnedPart(body, `NPC-${spec.id}-sole`, built.sole, material(`NPC-${spec.id}-sole`, maps.sole, .7))
+      const sockMaterial = material(`NPC-${spec.id}-sock`, null, .95); sockMaterial.color.set(0x1d1e22)
+      const sockMesh = skinnedPart(body, `NPC-${spec.id}-sock`, built.sock, sockMaterial)
+      shoeMeshes.set(spec.id, [upperMesh, soleMesh, sockMesh])
+      if (!want(spec.id)) continue
+      add(upperMesh, `Leather shoe on a last (${spec.style})`); add(soleMesh, `Welted sole and stacked heel (${spec.style})`); add(sockMesh, 'Dress sock')
+      bindings[spec.id] = { slot: 'shoes', meshes: [upperMesh.name, soleMesh.name, sockMesh.name], hides: ['body-covered-shoes'], tint: { [`NPC-${spec.id}-main`]: 'main', [`NPC-${spec.id}-sole`]: 'sole' } }
+      continue
+    }
     const [upper, sole] = buildFootwearGeometries(body, spec.shape)
     // Cylindrical sole UVs (v = height) so the tread and midsole bands read from the side.
     const sp = sole.getAttribute('position'), suv = sole.getAttribute('uv')
