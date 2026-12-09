@@ -682,3 +682,4 @@ export function paintHat(kind: HatSpec['kind'], name: string) {
     return tone
   })
 }
+

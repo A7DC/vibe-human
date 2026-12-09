@@ -67,7 +67,7 @@ async function build() {
       const maps = paintShoe(spec.style, `NPC-${spec.id}`)
       const upperMesh = skinnedPart(body, `NPC-${spec.id}`, built.upper, material(`NPC-${spec.id}-main`, maps.upper, spec.roughness))
       const soleMesh = skinnedPart(body, `NPC-${spec.id}-sole`, built.sole, material(`NPC-${spec.id}-sole`, maps.sole, .7))
-      const sockMaterial = material(`NPC-${spec.id}-sock`, null, .95); sockMaterial.color.set(0x1d1e22)
+      const sockMaterial = material(`NPC-${spec.id}-sock`, null, 1); sockMaterial.color.set(0x24252a)
       const sockMesh = skinnedPart(body, `NPC-${spec.id}-sock`, built.sock!, sockMaterial)
       shoeMeshes.set(spec.id, [upperMesh, soleMesh, sockMesh])
       if (!want(spec.id)) continue
@@ -83,7 +83,7 @@ async function build() {
       const soleMesh = skinnedPart(body, `NPC-${spec.id}-sole`, built.sole, material(`NPC-${spec.id}-sole`, maps.sole, .85))
       const parts = [upperMesh, soleMesh]
       if (built.sock) {
-        const sockMaterial = material(`NPC-${spec.id}-sock`, null, .97); sockMaterial.color.set(0xe6e6e1)
+        const sockMaterial = material(`NPC-${spec.id}-sock`, null, 1); sockMaterial.color.set(0xe6e6e1)
         parts.push(skinnedPart(body, `NPC-${spec.id}-sock`, built.sock, sockMaterial))
       }
       shoeMeshes.set(spec.id, parts)

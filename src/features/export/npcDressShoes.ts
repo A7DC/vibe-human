@@ -89,7 +89,9 @@ const DRESS: Record<DressShoeKind, LastProfile> = Object.fromEntries((['derby', 
   last: DRESS_LAST[kind], collar: DRESS_COLLAR[kind],
   // The foot goes in behind the throat: the derby's quarters close at the laces; a loafer is open further forward.
   throat: kind === 'derby' ? .37 : .45,
-  toeRound: .955, sole: 'welt', flare: .007, tuck: 0, pad: 0, heelLean: .03, sockTop: .262,
+  toeRound: .955, sole: 'welt', flare: .007, tuck: 0, pad: 0, heelLean: .03,
+  // Dress socks are mid-calf (photos of men's dress socks): the welt never shows under trousers.
+  sockTop: .54,
 } satisfies LastProfile])) as Record<DressShoeKind, LastProfile>
 
 /**
@@ -488,17 +490,20 @@ function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
   const keep: number[] = []
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2)
-    const y = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3
-    // Only the ankle above the shoe's top line (the foot itself stays inside the shoe, hidden).
-    if (y < sockTop && y > .085) keep.push(a, b, c)
+    const y = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3, low = Math.min(pos.getY(a), pos.getY(b), pos.getY(c))
+    // Only the leg above the shoe's top line (the foot itself stays inside the shoe, hidden). Triangles that
+    // straddle the top are kept and their upper corners pulled down to it, so the welt is a clean line.
+    if (low < sockTop - .004 && y > .085) keep.push(a, b, c)
   }
   const map = new Map<number, number>(), order: number[] = []
   const indices = keep.map(v => { if (!map.has(v)) { map.set(v, order.length); order.push(v) } return map.get(v)! })
-  const lift = .006
   const positions = new Float32Array(order.length * 3)
   order.forEach((v, i) => {
+    // Knit stands 6 mm (native) off the skin by the shoe and hugs it at the welt, so no step shows there.
+    const above = Math.max(0, Math.min(1, (pos.getY(v) - .3) / Math.max(.01, sockTop - .3)))
+    const lift = .006 - .0035 * above
     let x = pos.getX(v) + normals.getX(v) * lift, z = pos.getZ(v) + normals.getZ(v) * lift
-    const y = pos.getY(v) + normals.getY(v) * lift
+    const y = Math.min(sockTop, pos.getY(v) + normals.getY(v) * lift)
     // Taper below the visible leg (y < .25) down to the ankle that fits the collar.
     const fit = fits.find(f => f.sign === Math.sign(pos.getX(v)))
     if (fit) {
