@@ -113,7 +113,7 @@ export type TrouserFabric = {
 }
 export type TrouserSpec = { id: string; name: string; outline: TrouserOutline; fabric: TrouserFabric; roughness: number }
 
-export type ShoeStyle = 'classic' | 'runner' | 'skate' | 'hightop' | 'bubble' | 'terrace' | 'boot' | 'court' | 'plimsoll' | 'trail' | 'tech' | 'basketball' | 'chunkyskate'
+export type ShoeStyle = 'classic' | 'runner' | 'skate' | 'hightop' | 'bubble' | 'terrace' | 'boot' | 'court' | 'plimsoll' | 'trail' | 'tech' | 'basketball' | 'chunkyskate' | 'derby' | 'loafer'
 export type ShoeSpec = { id: string; name: string; style: ShoeStyle; shape: FootwearShape; roughness: number }
 
 /** cap/flatpeak/trucker/camp/visor carry a front peak (reversed: at the back);
@@ -298,13 +298,13 @@ export const NPC_BOTTOMS: TrouserSpec[] = [
   // ---- Player range, December 2026 ----
   // Darts trousers: the PDC wants dark smart trousers on stage. Smooth suiting, pressed creases, slim straight leg.
   { id: 'bot-012-darts-trousers', name: 'Smart darts trousers', roughness: .78, fabric: { base: 'suiting', crease: true },
-    outline: outline({ hip: [.52, 1.67], 'outer-knee': [.46, .97], 'hem-outer': [.40, .19], 'hem-inner': [-.02, .19], 'inner-knee': [-.045, .97], crotch: [-.07, 1.48] }) },
+    outline: outline({ hip: [.52, 1.67], 'outer-knee': [.46, .97], 'hem-outer': [.40, .16], 'hem-inner': [-.02, .16], 'inner-knee': [-.045, .97], crotch: [-.07, 1.48] }) },
   // Slim chinos with a turn-up.
   { id: 'bot-013-chinos', name: 'Slim chinos', roughness: .93, fabric: { base: 'twill', turnUp: .045 },
-    outline: outline({ hip: [.52, 1.67], 'outer-knee': [.45, .97], 'hem-outer': [.38, .2], 'hem-inner': [-.01, .2], 'inner-knee': [-.04, .97], crotch: [-.07, 1.48] }) },
+    outline: outline({ hip: [.52, 1.67], 'outer-knee': [.45, .97], 'hem-outer': [.38, .17], 'hem-inner': [-.01, .17], 'inner-knee': [-.04, .97], crotch: [-.07, 1.48] }) },
   // Corduroy trousers: chunky wales, a straight leg.
   { id: 'bot-014-cords', name: 'Corduroy trousers', roughness: .97, fabric: { base: 'cord' },
-    outline: outline({ hip: [.55, 1.66], 'outer-knee': [.5, .97], 'hem-outer': [.46, .18], 'hem-inner': [-.04, .18], 'inner-knee': [-.06, .97], crotch: [-.075, 1.46] }) },
+    outline: outline({ hip: [.55, 1.66], 'outer-knee': [.5, .97], 'hem-outer': [.46, .16], 'hem-inner': [-.04, .16], 'inner-knee': [-.06, .97], crotch: [-.075, 1.46] }) },
   { id: 'bot-011-drill-pants', name: 'Zip-ankle drill pants', roughness: .55, fabric: { base: 'tricot', elasticWaist: true, piping: true, zipAnkle: true },
     outline: outline({ hip: [.52, 1.66], 'outer-knee': [.46, .97], 'hem-outer': [.38, .18], 'hem-inner': [0, .18], 'inner-knee': [-.045, .97], crotch: [-.07, 1.46] }) },
 ]
@@ -349,6 +349,15 @@ export const NPC_SHOES: ShoeSpec[] = [
   { id: 'sho-013-chunky-skate', name: 'Puffy skate shoe', style: 'chunkyskate', roughness: .92, shape: { padX: .045, padZ: .042, shiftZ: .012, sides: 18,
     sole: [{ y: .005, x: 1.03, z: 1 }, { y: .07, x: 1.035, z: 1 }],
     upper: [{ y: .066, x: 1.01, z: .99 }, { y: .14, x: .98, z: .955, cz: -.008, tilt: .03 }, { y: .205, x: .92, z: .70, cz: -.022, tilt: .025 }, { y: .262, x: .84, z: .40, czFraction: .30 }] } },
+  // ---- Player range, December 2026: smart shoes for the oche ----
+  // Polished derby with a brogued toe cap on a thin welted sole.
+  { id: 'sho-014-derby', name: 'Polished derby', style: 'derby', roughness: .34, shape: { padX: .02, padZ: .036, shiftZ: .016, sides: 18,
+    sole: [{ y: .004, x: 1.0, z: 1.0 }, { y: .045, x: 1.008, z: 1.0 }],
+    upper: [{ y: .042, x: .97, z: .98 }, { y: .12, x: .91, z: .94, cz: -.008, tilt: .035 }, { y: .2, x: .82, z: .66, cz: -.025, tilt: .03 }, { y: .272, x: .73, z: .35, czFraction: .31 }] } },
+  // Penny loafer: no laces, a moccasin apron and a strap across the vamp.
+  { id: 'sho-015-loafer', name: 'Penny loafer', style: 'loafer', roughness: .38, shape: { padX: .02, padZ: .036, shiftZ: .016, sides: 18,
+    sole: [{ y: .004, x: 1.0, z: 1.0 }, { y: .045, x: 1.008, z: 1.0 }],
+    upper: [{ y: .042, x: .97, z: .98 }, { y: .115, x: .915, z: .94, cz: -.008, tilt: .035 }, { y: .195, x: .83, z: .64, cz: -.025, tilt: .03 }, { y: .265, x: .75, z: .34, czFraction: .31 }] } },
 ]
 
 export const NPC_HATS: HatSpec[] = [

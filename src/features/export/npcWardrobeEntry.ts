@@ -228,7 +228,8 @@ async function build() {
     const all: THREE.Mesh[] = []
     root.traverse(object => { if ((object as THREE.Mesh).isMesh) all.push(object as THREE.Mesh) })
     for (const [id, binding] of Object.entries(bindings)) {
-      if (binding.slot === 'shoes' || binding.slot === 'hat') continue
+      // Crowd shoes and hats need no close-ups; asked for by name (--only) they get their own file (player-only pieces).
+      if ((binding.slot === 'shoes' || binding.slot === 'hat') && !only) continue
       const keep = new Set(binding.meshes)
       const detached = all.filter(mesh => !keep.has(mesh.name)).map(mesh => ({ mesh, parent: mesh.parent! }))
       for (const { mesh } of detached) mesh.removeFromParent()

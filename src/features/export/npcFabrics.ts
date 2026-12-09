@@ -383,18 +383,35 @@ export function paintShoe(style: ShoeStyle, name: string) {
   const suede = style === 'skate' || style === 'chunkyskate' || style === 'terrace' || style === 'boot'
   const sporty = style === 'runner' || style === 'bubble' || style === 'trail' || style === 'tech'
   const tall = style === 'hightop' || style === 'basketball' || style === 'boot'
+  const dress = style === 'derby' || style === 'loafer'
   const upper = greyTexture(`${name}-upper`, 128, 128, (x, y) => {
     const u = (x + .5) / 128, v = (y + .5) / 128, side = Math.abs(u - .5)
     let tone = suede ? 228 + (hash(x >> 1, y >> 1) - .5) * (style === 'boot' ? 16 : 10)
       : style === 'runner' || style === 'bubble' ? 236 + ((x + y) % 4 === 0 ? -14 : 0)
       : style === 'tech' ? 238 + (y % 3 === 0 ? -10 : 0)
       : style === 'plimsoll' ? 240 + (((x + y) % 2) ? 3 : -3)
+      : dress ? 246 + (hash(x >> 2, y >> 2) - .5) * 2
       : 249
-    const laceStart = tall ? .3 : .38
-    if (side < .17 && v > laceStart && v < .76) tone = suede ? 214 : 222
-    if (side > .15 && side < .18 && v > laceStart + .02 && v < .75) tone = 180
-    const rows = tall ? [.36, .44, .52, .6, .68] : style === 'plimsoll' ? [.5, .58, .66] : [.46, .54, .62, .7]
-    for (const row of rows) if (side < .15 && (Math.abs(v - row - (u - .5) * .2) < .009 || Math.abs(v - row + (u - .5) * .2) < .009)) tone = 128
+    if (style === 'derby') {
+      // Closed derby lacing: narrow facings, three pairs of small eyelets, thin laces.
+      if (side < .11 && v > .46 && v < .7) tone = 232
+      if (side > .1 && side < .118 && v > .47 && v < .69) tone = 170
+      for (const row of [.52, .58, .64]) { if (side < .09 && Math.abs(v - row) < .006) tone = 120; if (Math.abs(side - .085) < .012 && Math.abs(v - row) < .012) tone = 150 }
+    } else if (style !== 'loafer') {
+      const laceStart = tall ? .3 : .38
+      if (side < .17 && v > laceStart && v < .76) tone = suede ? 214 : 222
+      if (side > .15 && side < .18 && v > laceStart + .02 && v < .75) tone = 180
+      const rows = tall ? [.36, .44, .52, .6, .68] : style === 'plimsoll' ? [.5, .58, .66] : [.46, .54, .62, .7]
+      for (const row of rows) if (side < .15 && (Math.abs(v - row - (u - .5) * .2) < .009 || Math.abs(v - row + (u - .5) * .2) < .009)) tone = 128
+    }
+    if (style === 'derby' && Math.abs(v - (.86 - side * side * .3)) < .02 && x % 3 === 0 && y % 3 === 0) tone = 150 // brogue punching along the toe cap
+    if (style === 'loafer') {
+      // Moccasin apron round the vamp, and the penny strap with its slot.
+      const r = Math.hypot((u - .5) / .21, (v - .72) / .18)
+      if (Math.abs(r - 1) < .05 && v > .56) tone = (x + y) % 3 ? 165 : 210
+      if (side < .25 && v > .5 && v < .565) { tone *= .86; if (Math.abs(v - .5) < .006 || Math.abs(v - .565) < .006) tone = 150 }
+      if (side < .07 && Math.abs(v - .532) < .011) tone = 95
+    }
     if (Math.abs(v - (.84 - side * side * .3)) < .009) tone = 184 // toe cap seam
     if (style === 'classic' || tall || style === 'court') { if (v > .86 && (x % 5 === 0) && (y % 5 === 0)) tone = 200 }
     if (sporty) {
@@ -417,6 +434,12 @@ export function paintShoe(style: ShoeStyle, name: string) {
   const sole = greyTexture(`${name}-sole`, 128, 32, (x, y) => {
     const u = (x + .5) / 128, v = (y + .5) / 32
     let tone = 246
+    if (dress) {
+      // A dark leather sole with the welt stitched round its top edge.
+      tone = v > .62 ? 150 : 112
+      if (Math.abs(v - .78) < .05 && x % 3 !== 0) tone = 190
+      return tone
+    }
     if (v < .22) tone = sporty ? 120 : style === 'boot' ? 110 : 165 // tread band
     if (style === 'trail' || style === 'boot') { if (v < .35 && (x % 6 < 2)) tone = 95 } // lugs
     if (Math.abs(v - .22) < .03) tone = 140
