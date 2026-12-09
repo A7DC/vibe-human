@@ -351,13 +351,13 @@ export const NPC_SHOES: ShoeSpec[] = [
     upper: [{ y: .066, x: 1.01, z: .99 }, { y: .14, x: .98, z: .955, cz: -.008, tilt: .03 }, { y: .205, x: .92, z: .70, cz: -.022, tilt: .025 }, { y: .262, x: .84, z: .40, czFraction: .30 }] } },
   // ---- Player range, December 2026: smart shoes for the oche ----
   // Polished derby with a brogued toe cap on a thin welted sole.
-  { id: 'sho-014-derby', name: 'Polished derby', style: 'derby', roughness: .34, shape: { padX: .02, padZ: .036, shiftZ: .016, sides: 18,
-    sole: [{ y: .004, x: 1.0, z: 1.0 }, { y: .045, x: 1.008, z: 1.0 }],
-    upper: [{ y: .042, x: .97, z: .98 }, { y: .12, x: .91, z: .94, cz: -.008, tilt: .035 }, { y: .2, x: .82, z: .66, cz: -.025, tilt: .03 }, { y: .272, x: .73, z: .35, czFraction: .31 }] } },
+  { id: 'sho-014-derby', name: 'Polished derby', style: 'derby', roughness: .34, shape: { padX: .02, padZ: .05, shiftZ: .022, sides: 24, last: true,
+    sole: [{ y: .004, x: 1.0, z: 1.0 }, { y: .04, x: 1.01, z: 1.0 }],
+    upper: [{ y: .038, x: .975, z: .985 }, { y: .085, x: .955, z: .97, tilt: .006 }, { y: .13, x: .91, z: .9, cz: -.012, tilt: .03 }, { y: .175, x: .84, z: .7, cz: -.03, tilt: .04 }, { y: .205, x: .8, z: .52, cz: -.03, tilt: .03 }, { y: .245, x: .64, z: .3, czFraction: .27 }] } },
   // Penny loafer: no laces, a moccasin apron and a strap across the vamp.
-  { id: 'sho-015-loafer', name: 'Penny loafer', style: 'loafer', roughness: .38, shape: { padX: .02, padZ: .036, shiftZ: .016, sides: 18,
-    sole: [{ y: .004, x: 1.0, z: 1.0 }, { y: .045, x: 1.008, z: 1.0 }],
-    upper: [{ y: .042, x: .97, z: .98 }, { y: .115, x: .915, z: .94, cz: -.008, tilt: .035 }, { y: .195, x: .83, z: .64, cz: -.025, tilt: .03 }, { y: .265, x: .75, z: .34, czFraction: .31 }] } },
+  { id: 'sho-015-loafer', name: 'Penny loafer', style: 'loafer', roughness: .38, shape: { padX: .02, padZ: .05, shiftZ: .022, sides: 24, last: true,
+    sole: [{ y: .004, x: 1.0, z: 1.0 }, { y: .04, x: 1.01, z: 1.0 }],
+    upper: [{ y: .038, x: .975, z: .985 }, { y: .085, x: .955, z: .97, tilt: .006 }, { y: .13, x: .915, z: .9, cz: -.012, tilt: .03 }, { y: .172, x: .86, z: .7, cz: -.03, tilt: .04 }, { y: .2, x: .8, z: .5, cz: -.03, tilt: .025 }, { y: .238, x: .65, z: .3, czFraction: .27 }] } },
 ]
 
 export const NPC_HATS: HatSpec[] = [

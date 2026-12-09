@@ -340,7 +340,9 @@ export function getTrainerPanelTexture() {
  * fraction of foot length measured from the heel. section, when set, fits the
  * ring to the actual body cross-section at height y plus that padding (ankles). */
 export type ShoeRing = { y: number; x: number; z: number; cz?: number; czFraction?: number; section?: number; tilt?: number }
-export type ShoeSpec = { padX: number; padZ: number; shiftZ: number; sides: number; sole: ShoeRing[]; upper: ShoeRing[] }
+/** last: shape the plan like a shoe last (rounder sections, a narrow heel, widest at the ball, a tapered rounded toe)
+ * instead of the same rounded box front and back. */
+export type ShoeSpec = { padX: number; padZ: number; shiftZ: number; sides: number; sole: ShoeRing[]; upper: ShoeRing[]; last?: boolean }
 export const CLASSIC_TRAINER_SPEC: ShoeSpec = {
   padX: .022, padZ: .038, shiftZ: .014, sides: 16,
   sole: [{ y: .008, x: 1, z: 1 }, { y: .067, x: .975, z: .985 }],
@@ -384,11 +386,16 @@ export function buildFootwearGeometries(body: THREE.SkinnedMesh, spec: ShoeSpec)
         }
         return { y: ring.y, cx: centre.x, hx: halfX, hz: halfZ, sx: ring.x, sz: ring.z, cz: ring.czFraction !== undefined ? foot.bounds.min.z + size.z * ring.czFraction : centreZ + (ring.cz ?? 0), tilt: ring.tilt }
       })
+      // Section roundness: .5 is the squircle the trainers use; a last is rounder.
+      const power = spec.last ? .72 : .5
       for (const ring of rings) for (let j = 0; j < sides; j++) {
         const angle = j / sides * Math.PI * 2, x = Math.cos(angle), z = Math.sin(angle)
+        const px = Math.sign(x) * Math.abs(x) ** power, pz = Math.sign(z) * Math.abs(z) ** power
+        // A last: narrower towards a rounded toe (+z) and a little at the heel; full width across the ball.
+        const width = !spec.last ? 1 : pz > .25 ? 1 - .42 * ((pz - .25) / .75) ** 1.6 : pz < -.45 ? 1 - .2 * ((-.45 - pz) / .55) ** 2 : 1
         // Optional tilt lowers the front of a ring (a toe box lower than the instep).
-        positions.push(ring.cx + Math.sign(x) * Math.sqrt(Math.abs(x)) * ring.hx * ring.sx, ring.tilt ? ring.y - ring.tilt * Math.max(0, Math.sign(z) * Math.sqrt(Math.abs(z))) : ring.y, ring.cz + Math.sign(z) * Math.sqrt(Math.abs(z)) * ring.hz * ring.sz)
-        uv.push(.5 + Math.sign(x) * Math.sqrt(Math.abs(x)) * (ring.hx === halfX ? ring.sx : ring.hx * ring.sx / halfX) / 2, .5 + (ring.cz + Math.sign(z) * Math.sqrt(Math.abs(z)) * ring.hz * ring.sz - centreZ) / (2 * halfZ))
+        positions.push(ring.cx + px * width * ring.hx * ring.sx, ring.tilt ? ring.y - ring.tilt * Math.max(0, pz) : ring.y, ring.cz + pz * ring.hz * ring.sz)
+        uv.push(.5 + px * width * (ring.hx === halfX ? ring.sx : ring.hx * ring.sx / halfX) / 2, .5 + (ring.cz + pz * ring.hz * ring.sz - centreZ) / (2 * halfZ))
         joints.push(foot.bone, 0, 0, 0); weights.push(1, 0, 0, 0); owner.push(f)
       }
       for (let ring = 0; ring < rings.length - 1; ring++) for (let j = 0; j < sides; j++) {
