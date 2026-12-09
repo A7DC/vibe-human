@@ -220,53 +220,53 @@ export const NPC_TOPS: TopSpec[] = [
   // ---- Darts shirts (player range, December 2026): loose short-sleeved match shirts ----
   // Sublimated polyester match shirt: long loose body, wide sleeves to above the elbow.
   { id: 'top-014-darts-shirt', slot: 'top', name: 'Darts match shirt', variant: 'tshirt', longSleeves: false, roughness: .7,
-    pattern: { ease: { hemDrop: .26, hemX: 1.56, underarmX: 1.50, shoulderX: 1.10 }, shape: { shoulderOut: .05, underarmDown: .04 }, sleeve: { endX: 1.02, lift: .02, opening: .42, torsoEase: 1 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .26, hemX: 1.56, underarmX: 1.50, shoulderX: 1.10 }, shape: { shoulderOut: .05, underarmDown: .04 }, sleeve: { endX: 1.02, lift: .02, opening: .32, torsoEase: 1 }, gravityDelay: true },
     fabric: { base: 'tricot', turnedHem: true, placket: true, trim: { sidePanels: true, collarTipping: true } },
     collar: { profile: [[0, 0], [.004, .028], [.0, .052], [.022, .062], [.05, .045], [.075, .02], [.095, -.004]], conformFrom: 4, frontGap: .1, pointLength: 1.35, texture: 'rib' } },
   // Modern pro cut: zip neck with a stand collar, raglan panels, slimmer sleeves.
   { id: 'top-015-darts-zip-shirt', slot: 'top', name: 'Zip-neck darts shirt', variant: 'tshirt', longSleeves: false, roughness: .65,
-    pattern: { ease: { hemDrop: .22, hemX: 1.48, underarmX: 1.46, shoulderX: 1.08 }, sleeve: { endX: .98, lift: .02, opening: .38, torsoEase: 1 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .22, hemX: 1.48, underarmX: 1.46, shoulderX: 1.08 }, sleeve: { endX: .98, lift: .02, opening: .30, torsoEase: 1 }, gravityDelay: true },
     fabric: { base: 'tricot', turnedHem: true, zip: 'quarter', trim: { raglan: true, sleeveBand: .05 } },
     collar: { profile: [[0, 0], [.01, .035], [.011, .065], [.003, .076], [-.004, .07]], texture: 'rib' } },
   // Button-through pub shirt (the bowling-shirt look): camp collar, boxy, front bands.
   { id: 'top-016-bowling-shirt', slot: 'top', name: 'Button-through pub shirt', variant: 'tshirt', longSleeves: false, roughness: .82,
-    pattern: { ease: { hemDrop: .16, hemX: 1.60, underarmX: 1.54, shoulderX: 1.12 }, shape: { shoulderOut: .06, hemX: 1.04 }, sleeve: { endX: .95, lift: .01, opening: .46, torsoEase: 1 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .16, hemX: 1.60, underarmX: 1.54, shoulderX: 1.12 }, shape: { shoulderOut: .06, hemX: 1.04 }, sleeve: { endX: .95, lift: .01, opening: .34, torsoEase: 1 }, gravityDelay: true },
     fabric: { base: 'cotton', turnedHem: true, buttons: 'full', chestPocket: true, trim: { bowling: true } },
     collar: { profile: [[0, 0], [.004, .022], [.0, .04], [.03, .046], [.062, .03], [.092, .004]], conformFrom: 3, frontGap: .16, pointLength: 1.3, texture: 'plain' } },
   // 1980s pub-league shirt: fitted, big pointed collar, contrast yoke and cuff bands.
   { id: 'top-017-retro-darts-shirt', slot: 'top', name: 'Retro league shirt', variant: 'tshirt', longSleeves: false, roughness: .6,
-    pattern: { ease: { hemDrop: .18, hemX: 1.40, underarmX: 1.40, shoulderX: 1.08 }, sleeve: { endX: .9, lift: .01, opening: .36, torsoEase: 1 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .18, hemX: 1.40, underarmX: 1.40, shoulderX: 1.08 }, sleeve: { endX: .9, lift: .01, opening: .29, torsoEase: 1 }, gravityDelay: true },
     fabric: { base: 'tricot', turnedHem: true, placket: true, trim: { yoke: .3, sleeveBand: .045 } },
     collar: { profile: [[0, 0], [.004, .028], [.0, .052], [.026, .066], [.062, .05], [.1, .02], [.128, -.012]], conformFrom: 4, frontGap: .08, pointLength: 1.9, texture: 'plain' } },
   // ---- Player range, December 2026: shapes beyond sportswear ----
   // Sash football shirt: short sleeves, crew rib neck, the sash shoulder to hip.
   { id: 'top-018-football-shirt', slot: 'top', name: 'Sash football shirt', variant: 'tshirt', longSleeves: false, roughness: .6,
-    pattern: { ease: { hemDrop: .2, hemX: 1.46, underarmX: 1.44, shoulderX: 1.08 }, sleeve: { endX: .92, lift: .02, opening: .36, torsoEase: 1 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .2, hemX: 1.46, underarmX: 1.44, shoulderX: 1.08 }, sleeve: { endX: .92, lift: .02, opening: .30, torsoEase: 1 }, gravityDelay: true },
     fabric: { base: 'tricot', rib: { neck: .03 }, turnedHem: true, trim: { sash: .17, sleeveBand: .03 } },
     collar: { profile: [[0, 0], [.006, .018], [.0, .03]], texture: 'rib' } },
   // Hooped rugby shirt: heavy cotton, long sleeves, polo collar and placket.
   { id: 'top-019-rugby-shirt', slot: 'top', name: 'Hooped rugby shirt', variant: 'hoodie', longSleeves: true, roughness: .95,
-    pattern: { ease: { hemDrop: .2, hemX: 1.44, underarmX: 1.44, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .04, opening: .33, torsoEase: 1.1 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .2, hemX: 1.44, underarmX: 1.44, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .04, opening: .23, torsoEase: 1.1 }, gravityDelay: true },
     fabric: { base: 'cotton', rib: { cuff: .05 }, turnedHem: true, placket: true, trim: { hoops: .085 } },
     collar: { profile: [[0, 0], [.004, .03], [.0, .056], [.024, .066], [.054, .048], [.082, .02], [.1, -.004]], conformFrom: 4, frontGap: .1, pointLength: 1.4, texture: 'plain' } },
   // Oxford button-down: long sleeves, pointed collar, buttons to the hem, a chest pocket.
   { id: 'top-020-oxford-shirt', slot: 'top', name: 'Oxford shirt', variant: 'hoodie', longSleeves: true, roughness: .9,
-    pattern: { ease: { hemDrop: .22, hemX: 1.42, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .04, opening: .30, torsoEase: 1.08 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .22, hemX: 1.42, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .04, opening: .23, torsoEase: 1.08 }, gravityDelay: true },
     fabric: { base: 'cotton', turnedHem: true, buttons: 'full', chestPocket: true },
     collar: { profile: [[0, 0], [.004, .026], [.0, .046], [.024, .056], [.052, .04], [.078, .012]], conformFrom: 4, frontGap: .05, pointLength: 1.6, texture: 'plain' } },
   // MA-1 bomber: nylon, a little padded, rib collar, cuffs and hem.
   { id: 'out-013-bomber-jacket', slot: 'outer', name: 'Bomber jacket', variant: 'jacket', longSleeves: true, roughness: .45, puff: .006,
-    pattern: { ease: { hemDrop: .04, hemX: 1.42, underarmX: 1.44, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .045, opening: .31, torsoEase: 1.10 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .04, hemX: 1.42, underarmX: 1.44, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .045, opening: .21, torsoEase: 1.10 }, gravityDelay: true },
     fabric: { base: 'shell', zip: 'full', rib: { cuff: .055, hem: .085 }, sidePockets: true, trim: { piping: true } },
     collar: { profile: [[0, 0], [.012, .04], [.012, .075], [.002, .088], [-.006, .08]], texture: 'rib' } },
   // Denim trucker jacket: buttons to the hem, fold-down collar, chest pocket, waistband.
   { id: 'out-014-denim-jacket', slot: 'outer', name: 'Denim jacket', variant: 'jacket', longSleeves: true, roughness: .92,
-    pattern: { ease: { hemDrop: .02, hemX: 1.40, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .045, opening: .31, torsoEase: 1.10 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .02, hemX: 1.40, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .045, opening: .22, torsoEase: 1.10 }, gravityDelay: true },
     fabric: { base: 'twill', buttons: 'full', chestPocket: 'twin', rib: { cuff: .045, hem: .06 } },
     collar: { profile: [[0, 0], [.006, .03], [.0, .05], [.028, .058], [.056, .04], [.08, .012]], conformFrom: 4, frontGap: .05, pointLength: 1.3, texture: 'plain' } },
   // Darts team jacket (varsity cut): satin body, contrast sleeves, striped rib.
   { id: 'out-015-team-jacket', slot: 'outer', name: 'Darts team jacket', variant: 'jacket', longSleeves: true, roughness: .35,
-    pattern: { ease: { hemDrop: .05, hemX: 1.40, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .045, opening: .31, torsoEase: 1.10 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .05, hemX: 1.40, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .045, opening: .21, torsoEase: 1.10 }, gravityDelay: true },
     fabric: { base: 'shell', buttons: 'full', rib: { cuff: .055, hem: .075 }, sidePockets: true, trim: { sleevePanels: true } },
     collar: { profile: [[0, 0], [.012, .04], [.012, .07], [.002, .082], [-.006, .075]], texture: 'rib' } },
 ]
