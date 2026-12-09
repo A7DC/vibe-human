@@ -299,10 +299,16 @@ function buildShoeOnLast(body: THREE.SkinnedMesh, p: LastProfile) {
     sockFits.push({ sign: foot.sign, cx: legCx, cz: legCz, collarY, scaleX: Math.min(1, (collarHalf - .006) / ((legMaxX - legMinX) / 2)), scaleZ,
       // Keep a point of the sock inside the shoe's opening: within the heel cup and throat lengthwise and
       // inside the collar's width at that point.
+      opening: (z: number) => {
+        const zc = Math.max(z0 + .035 * L, Math.min(z0 + (p.throat - .03) * L, z)), t = (zc - z0) / L
+        return { c: centreLine(t), half: .93 * halfWidth(p, Math.max(t, .12)) * L * k - .004 - p.pad * L, z: zc }
+      },
       inside: (x: number, z: number) => {
         const zc = Math.max(z0 + .035 * L, Math.min(z0 + (p.throat - .03) * L, z)), t = (zc - z0) / L
         // The inside of the leather (a few mm in from the outer wall), not a narrow channel: 72% squeezed the ankle.
-        const half = .93 * halfWidth(p, t) * L * k - .004 - p.pad * L, c = centreLine(t)
+        // Width of the heel cup a little forward of its back curve: the very back of the outline closes to a
+        // point, and clamping there pinched the heel into the shoe (seen from behind).
+        const half = .93 * halfWidth(p, Math.max(t, .12)) * L * k - .004 - p.pad * L, c = centreLine(t)
         return [Math.max(c - half, Math.min(c + half, x)), zc]
       } })
     const medial = -foot.sign // toward the body's midline
@@ -325,6 +331,13 @@ function buildShoeOnLast(body: THREE.SkinnedMesh, p: LastProfile) {
       const n = 2.8 + Math.max(0, Math.min(1, (.85 - t) / .3)) * .8
       const collarLine = Math.min(curve(p.collar, t), p.sole === 'cup' ? collarCap : Infinity)
       const collar = open ? Math.min(top, collarLine * L) : top
+      // A dress shoe's heel counter stands nearly upright to its top line (photos from behind): cut at the
+      // collar, the dome had already curled in, so the opening pinched the sock into a wedge. Behind the
+      // throat the dome is raised so the collar sits at about half its height, blended back at the throat.
+      if (open && p.sole === 'welt') {
+        const f = Math.max(0, Math.min(1, (p.throat - t) / .12))
+        top = Math.max(top, top + (Math.max(top, y0 + (collar - y0) / .55) - top) * f * f * (3 - 2 * f))
+      }
       const thMax = Math.asin(Math.min(1, Math.max(0, (collar - y0) / Math.max(1e-6, top - y0)) ** (n / 2)))
       // Trainers unwrap the section by arc length (u .5 on the top centre line, 0/1 at the sole), so stripes and
       // panels on the walls keep their shape; dress shoes keep the plan view their seams were drawn in.
@@ -488,7 +501,8 @@ function followLeg(body: THREE.SkinnedMesh, geometry: THREE.BufferGeometry, from
 
 /** A dark dress sock: the body's own shin and foot skin (y < .262, the hidden shoe region plus a cuff), lifted
  * off the skin and keeping its skinning and morphs, so it bends at the ankle like the leg. */
-type SockFit = { sign: number; cx: number; cz: number; collarY: number; scaleX: number; scaleZ: number; inside: (x: number, z: number) => number[] }
+type SockFit = { sign: number; cx: number; cz: number; collarY: number; opening: (z: number) => { c: number; half: number; z: number }; scaleX: number; scaleZ: number; inside: (x: number, z: number) => number[] }
+const SOCK_EASE = .16
 function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
   const g = body.geometry, pos = g.getAttribute('position'), index = g.getIndex()!
   const normals = g.getAttribute('normal') ?? (() => { const c = g.clone(); c.computeVertexNormals(); return c.getAttribute('normal') })()
@@ -506,6 +520,20 @@ function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
   const map = new Map<number, number>(), order: number[] = []
   const indices = keep.map(v => { if (!map.has(v)) { map.set(v, order.length); order.push(v) } return map.get(v)! })
   const positions = new Float32Array(order.length * 3)
+  // Half-width of the leg (across x, about its centre) in 5 mm bands per side: below the ankle bones the
+  // body narrows to the Achilles hollow, which a sock bridges, so it holds the ankle-bone width down.
+  const band = (y: number) => Math.round(y / .005), spread = new Map<string, number>()
+  for (const v of order) {
+    const fit = fits.find(f => f.sign === Math.sign(pos.getX(v))); if (!fit) continue
+    const key = `${fit.sign}:${band(pos.getY(v))}`
+    spread.set(key, Math.max(spread.get(key) ?? 0, Math.abs(pos.getX(v) - fit.cx)))
+  }
+  const ankleHalf = new Map<number, number>()
+  for (const fit of fits) {
+    let w = 0
+    for (let y = fit.collarY + .05; y <= fit.collarY + .09; y += .005) w = Math.max(w, spread.get(`${fit.sign}:${band(y)}`) ?? 0)
+    ankleHalf.set(fit.sign, w)
+  }
   order.forEach((v, i) => {
     // Knit stands 6 mm (native) off the skin by the shoe and hugs it at the welt, so no step shows there.
     const above = Math.max(0, Math.min(1, (pos.getY(v) - .3) / Math.max(.01, sockTop - .3)))
@@ -518,8 +546,23 @@ function buildSock(body: THREE.SkinnedMesh, fits: SockFit[], sockTop = .262) {
       // Above the shoe the sock keeps the body's own ankle, heel and instep (photos: the ankle narrows, then
       // the sock flares over the heel into the shoe; squeezing it to the collar made a thin stalk). Over the
       // last 2.5 cm it eases into the shoe's opening, and below the top line it stays inside the leather.
+      // Knit bridges the hollows round the ankle bones: let the sock out round the leg's centre line from the
+      // lower shin down (this body's bare ankle is about half its calf's width; a socked one reads ~60%).
+      const own = spread.get(`${fit.sign}:${band(pos.getY(v))}`) ?? 0, hold = ankleHalf.get(fit.sign) ?? 0
+      if (y < fit.collarY + .05 && own > 1e-6 && hold > own) {
+        const q = Math.max(0, Math.min(1, (fit.collarY + .05 - y) / .02))
+        x = fit.cx + (x - fit.cx) * (1 + (hold / own - 1) * q * q * (3 - 2 * q))
+      }
+      const r = Math.max(0, Math.min(1, (.35 - y) / .1)), ease = 1 + SOCK_EASE * r * r * (3 - 2 * r)
+      x = fit.cx + (x - fit.cx) * ease; z = fit.cz + (z - fit.cz) * ease
       const c = fit.collarY, b = Math.max(0, Math.min(1, (c + .025 - y) / .025)), e = b * b * (3 - 2 * b)
-      if (e > 0) { const [ix, iz] = fit.inside(x, z); x += (ix - x) * e; z += (iz - z) * e }
+      if (e > 0) {
+        // Fill the opening: each 5 mm band's silhouette is mapped onto the opening's width at its depth (the
+        // heel bone is narrower than the ankle bones, and clamping alone left a thin tail into the heel cup).
+        const o = fit.opening(z), dx = pos.getX(v) - fit.cx
+        const ix = o.c + (own > 1e-6 ? dx / own : 0) * o.half
+        x += (ix - x) * e; z += (o.z - z) * e
+      }
     }
     positions[i * 3] = x; positions[i * 3 + 1] = y; positions[i * 3 + 2] = z
   })
