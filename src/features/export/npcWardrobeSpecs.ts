@@ -218,7 +218,7 @@ export const NPC_TOPS: TopSpec[] = [
     pattern: { ease: { hemDrop: .20, hemX: 1.34, underarmX: 1.5, shoulderX: 1.2 }, sleeve: { endX: 1.47, lift: .05, opening: .255, torsoEase: 1.16 }, gravityDelay: true },
     fabric: { base: 'fleece', rib: { cuff: .05, hem: .06 }, pouch: 'kangaroo', trim: { yoke: .36 } } },
   { id: 'top-009-hoop-hoodie', slot: 'top', name: 'Chest-hoop hoodie', variant: 'hoodie', longSleeves: true, roughness: .97, hood: true,
-    pattern: { ease: { hemDrop: .24, hemX: 1.34, underarmX: 1.5, shoulderX: 1.2 }, sleeve: { endX: 1.47, lift: .05, opening: .255, torsoEase: 1.16 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .24, hemX: 1.54, underarmX: 1.48, shoulderX: 1.12 }, sleeve: { endX: 1.47, lift: .05, opening: .22, torsoEase: 1.16 }, gravityDelay: true },
     fabric: { base: 'fleece', rib: { cuff: .05, hem: .07 }, pouch: 'kangaroo', trim: { hoop: true } } },
   { id: 'top-010-quarter-zip-sweat', slot: 'top', name: 'Quarter-zip sweat', variant: 'hoodie', longSleeves: true, roughness: .97,
     pattern: { ease: { hemDrop: .16, hemX: 1.34, underarmX: 1.5, shoulderX: 1.2 }, sleeve: { endX: 1.47, lift: .04, opening: .255, torsoEase: 1.16 }, gravityDelay: true },
