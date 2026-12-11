@@ -140,7 +140,7 @@ export const NPC_TOPS: TopSpec[] = [
   { id: 'top-003-polo', slot: 'top', name: 'Polo shirt', variant: 'tshirt', longSleeves: false, roughness: .95,
     pattern: { ...TOP_PATTERN_PRESETS.tshirt, ease: { ...TOP_PATTERN_PRESETS.tshirt.ease, hemDrop: .16 } },
     fabric: { base: 'pique', rib: { cuff: .035 }, turnedHem: true, placket: true, trim: { collarTipping: true } },
-    collar: { profile: [[0, 0], [.004, .028], [.0, .052], [.022, .062], [.05, .045], [.075, .02], [.095, -.004]], conformFrom: 4, frontGap: .1, pointLength: 1.35, texture: 'rib' } },
+    collar: { profile: [[0, 0], [.004, .016], [.002, .03], [.02, .037], [.044, .026], [.066, .008], [.082, -.006]], conformFrom: 4, frontGap: .1, pointLength: 1.35, texture: 'plain' } },
   { id: 'top-004-hoodie', slot: 'top', name: 'Pullover hoodie', variant: 'hoodie', longSleeves: true, roughness: .97, hood: true,
     pattern: { ease: { hemDrop: .22, hemX: 1.50, underarmX: 1.45, shoulderX: 1.12 }, sleeve: { endX: 1.47, lift: .05, opening: .22, torsoEase: 1.16 }, gravityDelay: true },
     fabric: { base: 'fleece', rib: { cuff: .05, hem: .06 }, pouch: 'kangaroo' } },
@@ -226,7 +226,7 @@ export const NPC_TOPS: TopSpec[] = [
   { id: 'top-014-darts-shirt', slot: 'top', name: 'Darts match shirt', variant: 'tshirt', longSleeves: false, roughness: .7,
     pattern: { ease: { hemDrop: .26, hemX: 1.56, underarmX: 1.50, shoulderX: 1.10 }, shape: { shoulderOut: .05, underarmDown: .04 }, sleeve: { endX: 1.02, lift: .02, opening: .32, torsoEase: 1 }, gravityDelay: true },
     fabric: { base: 'tricot', turnedHem: true, placket: true, trim: { sidePanels: true, collarTipping: true } },
-    collar: { profile: [[0, 0], [.004, .028], [.0, .052], [.022, .062], [.05, .045], [.075, .02], [.095, -.004]], conformFrom: 4, frontGap: .1, pointLength: 1.35, texture: 'rib' } },
+    collar: { profile: [[0, 0], [.004, .016], [.002, .03], [.02, .037], [.044, .026], [.066, .008], [.082, -.006]], conformFrom: 4, frontGap: .1, pointLength: 1.35, texture: 'plain' } },
   // Modern pro cut: zip neck with a stand collar, raglan panels, slimmer sleeves.
   { id: 'top-015-darts-zip-shirt', slot: 'top', name: 'Zip-neck darts shirt', variant: 'tshirt', longSleeves: false, roughness: .65,
     pattern: { ease: { hemDrop: .22, hemX: 1.48, underarmX: 1.46, shoulderX: 1.08 }, sleeve: { endX: .98, lift: .02, opening: .30, torsoEase: 1 }, gravityDelay: true },
