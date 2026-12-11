@@ -19,6 +19,10 @@ export type TopFabric = {
   base: 'cotton' | 'pique' | 'fleece' | 'nylon' | 'tricot' | 'twill' | 'polar' | 'shell'
   /** Rib knit band widths (native units) at the neck, cuffs and hem. */
   rib?: { neck?: number; cuff?: number; hem?: number }
+  /** Self-fabric bands (native units): a sewn waistband and buttoned cuffs, as on a denim jacket. */
+  band?: { cuff?: number; hem?: number }
+  /** Trucker-jacket seams: a chest yoke with pointed flap pockets, tapering front seams, a back yoke and back seams. */
+  trucker?: boolean
   /** Twin-needle turned hems (tee style) on hem and cuff. */
   turnedHem?: boolean
   zip?: 'full' | 'quarter'
@@ -266,8 +270,8 @@ export const NPC_TOPS: TopSpec[] = [
   // Denim trucker jacket: buttons to the hem, fold-down collar, chest pocket, waistband.
   { id: 'out-014-denim-jacket', slot: 'outer', name: 'Denim jacket', variant: 'jacket', longSleeves: true, roughness: .92,
     pattern: { ease: { hemDrop: .02, hemX: 1.40, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .045, opening: .22, torsoEase: 1.10 }, gravityDelay: true },
-    fabric: { base: 'twill', buttons: 'full', chestPocket: 'twin', rib: { cuff: .045, hem: .06 } },
-    collar: { profile: [[0, 0], [.006, .03], [.0, .05], [.028, .058], [.056, .04], [.08, .012]], conformFrom: 4, frontGap: .05, pointLength: 1.3, texture: 'plain' } },
+    fabric: { base: 'twill', buttons: 'full', trucker: true, band: { cuff: .05, hem: .06 } },
+    collar: { profile: [[0, 0], [.004, .016], [.002, .03], [.02, .037], [.05, .024], [.078, .004], [.098, -.012]], conformFrom: 4, frontGap: .05, pointLength: 1.5, texture: 'plain' } },
   // Darts team jacket (varsity cut): satin body, contrast sleeves, striped rib.
   { id: 'out-015-team-jacket', slot: 'outer', name: 'Darts team jacket', variant: 'jacket', longSleeves: true, roughness: .35,
     pattern: { ease: { hemDrop: .05, hemX: 1.40, underarmX: 1.42, shoulderX: 1.08 }, sleeve: { endX: 1.47, lift: .045, opening: .21, torsoEase: 1.10 }, gravityDelay: true },

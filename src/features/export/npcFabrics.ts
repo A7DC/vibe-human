@@ -128,6 +128,16 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
     rib(fabric.rib?.neck, d.neck, px)
     rib(fabric.rib?.cuff, d.cuff, py)
     rib(fabric.rib?.hem, d.hem, px)
+    // A sewn seam: a dark groove with a pale row of thread either side (denim's contrast twin needle).
+    const sewn = (distance: number) => {
+      if (distance < .003) shade *= .86
+      else if (Math.abs(distance - .011) < .0028) shade *= ((Math.round((X + Y) / .009)) % 2 === 0 ? 1.13 : 1.02)
+    }
+    for (const [kind, width] of [['hem', fabric.band?.hem], ['cuff', fabric.band?.cuff]] as const) {
+      if (!width || d[kind] > width + .014) continue
+      sewn(Math.abs(d[kind] - width))
+      if (d[kind] < .012) sewn(Math.abs(d[kind] - .0)) // the band's own folded edge
+    }
     if (fabric.turnedHem) for (const kind of ['hem', ...(fabric.rib?.cuff ? [] : ['cuff'])]) {
       const dist = d[kind]
       // Tone-on-tone thread: a real hem's twin needle shows as a faint line, not a dark stripe.
@@ -141,6 +151,7 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
       // seam read as a row of teeth in the close-up relief.
       shade *= topstitch(d.seam, .012, X, Y, .955) * topstitch(d['sleeve-top'], .012, X, Y, .955)
       for (const [kind, width] of [['hem', fabric.rib?.hem], ['cuff', fabric.rib?.cuff], ['neck', fabric.rib?.neck]] as const) {
+        if (kind !== 'neck' && fabric.band?.[kind]) continue
         if (width) shade *= topstitch(d[kind], width + .008, X, Y)
         else if (kind !== 'neck') shade *= topstitch(d[kind], .018, X, Y) * topstitch(d[kind], .028, X, Y)
       }
@@ -184,10 +195,36 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
           else if (Y > top && Y < top + length && Math.abs(X - lineX) < .016 && (X - lineX) * sign < 0) shade *= .9
         }
       }
+      if (fabric.trucker) {
+        const yoke = panel.neckY + .2, band = fabric.band?.hem ?? 0, bottom = panel.hemY - band
+        // Chest yoke seam, out to the armhole.
+        if (ax > .034 && ax < panel.shoulderX + .03) sewn(Math.abs(Y - yoke))
+        for (const sign of [-1, 1]) {
+          const cx = sign * .17, dx = Math.abs(X - cx)
+          // Pointed flap hanging from the yoke seam, a button at its point, the pocket bag stitched below.
+          const flap = yoke + .05 + Math.max(0, .028 - dx * .4)
+          if (dx < .075 && Y > yoke && Y < flap) shade *= .95
+          if (dx < .075 && Y > yoke + .004) sewn(Math.abs(Y - flap))
+          if (Y > yoke && Y < yoke + .05) sewn(Math.abs(dx - .075))
+          const r = Math.hypot(X - cx, Y - (yoke + .058)); if (r < .012) shade = r < .0075 ? 225 : 140
+          // Two seams from the flap's corners to the waistband, closing towards the hem.
+          if (Y > yoke + .05 && Y < bottom) {
+            const f = (Y - yoke - .05) / Math.max(.001, bottom - yoke - .05)
+            sewn(Math.abs(X - sign * (.095 + .02 * f))); sewn(Math.abs(X - sign * (.245 - .045 * f)))
+          }
+        }
+        // Waistband button, and the adjuster tabs at the side seams.
+        const rb = Math.hypot(ax - .0, Y - (panel.hemY - band / 2)); if (band && rb < .013) shade = rb < .008 ? 225 : 140
+      }
       if (fabric.chestPocket) for (const cx of fabric.chestPocket === 'twin' ? [-.18, .18] : [.18]) {
         const top = panel.neckY + .18, w = .1, h = .14
         if (Math.abs(X - cx) < w && Y > top && Y < top + h) { shade *= .97; if (Math.abs(Math.abs(X - cx) - w) < .005 || Math.abs(Y - top - h) < .005) shade *= .8; if (Math.abs(Y - top - .02) < .005) shade = Math.min(shade, 90) }
       }
+    }
+    if (fabric.trucker && !panel.front) {
+      const yoke = panel.shoulderY + .2, bottom = panel.hemY - (fabric.band?.hem ?? 0)
+      if (ax < panel.shoulderX + .03) sewn(Math.abs(Y - yoke))
+      if (Y > yoke && Y < bottom) { const f = (Y - yoke) / Math.max(.001, bottom - yoke); sewn(Math.abs(ax - (.2 - .05 * f))) }
     }
     // Contrast details: alpha mask for the separate 'trim' overlay mesh.
     let trim = 0
