@@ -236,12 +236,12 @@ export const NPC_TOPS: TopSpec[] = [
   { id: 'top-016-bowling-shirt', slot: 'top', name: 'Button-through pub shirt', variant: 'tshirt', longSleeves: false, roughness: .82,
     pattern: { ease: { hemDrop: .16, hemX: 1.60, underarmX: 1.54, shoulderX: 1.12 }, shape: { shoulderOut: .06, hemX: 1.04 }, sleeve: { endX: .95, lift: .01, opening: .34, torsoEase: 1 }, gravityDelay: true },
     fabric: { base: 'cotton', turnedHem: true, buttons: 'full', chestPocket: true, trim: { bowling: true } },
-    collar: { profile: [[0, 0], [.004, .022], [.0, .04], [.03, .046], [.062, .03], [.092, .004]], conformFrom: 3, frontGap: .16, pointLength: 1.3, texture: 'plain' } },
+    collar: { profile: [[0, 0], [.004, .012], [.002, .022], [.028, .028], [.06, .018], [.09, .0]], conformFrom: 3, frontGap: .16, pointLength: 1.3, texture: 'plain' } },
   // 1980s pub-league shirt: fitted, big pointed collar, contrast yoke and cuff bands.
   { id: 'top-017-retro-darts-shirt', slot: 'top', name: 'Retro league shirt', variant: 'tshirt', longSleeves: false, roughness: .6,
     pattern: { ease: { hemDrop: .18, hemX: 1.40, underarmX: 1.40, shoulderX: 1.08 }, sleeve: { endX: .9, lift: .01, opening: .29, torsoEase: 1 }, gravityDelay: true },
     fabric: { base: 'tricot', turnedHem: true, placket: true, trim: { yoke: .3, sleeveBand: .045 } },
-    collar: { profile: [[0, 0], [.004, .028], [.0, .052], [.026, .066], [.062, .05], [.1, .02], [.128, -.012]], conformFrom: 4, frontGap: .08, pointLength: 1.9, texture: 'plain' } },
+    collar: { profile: [[0, 0], [.004, .016], [.002, .03], [.024, .038], [.058, .028], [.096, .008], [.122, -.01]], conformFrom: 4, frontGap: .08, pointLength: 1.9, texture: 'plain' } },
   // ---- Player range, December 2026: shapes beyond sportswear ----
   // Sash football shirt: short sleeves, crew rib neck, the sash shoulder to hip.
   { id: 'top-018-football-shirt', slot: 'top', name: 'Sash football shirt', variant: 'tshirt', longSleeves: false, roughness: .6,
