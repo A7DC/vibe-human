@@ -188,7 +188,16 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
       }
       if (fabric.pouch === 'split' || fabric.sidePockets) {
         const top = panel.hemY - (fabric.pouch === 'split' ? .40 : .34), length = .2
-        for (const sign of [-1, 1]) {
+        if (fabric.flapPockets) for (const sign of [-1, 1]) {
+          // A slanted flap: a parallelogram along the pocket line, sewn along its top, a button at its middle.
+          const t = clamp((Y - top) / length, 0, 1), lineX = sign * (.17 + .1 * t), off = (X - lineX) * sign
+          if (Y > top - .004 && Y < top + length + .004 && off > -.006 && off < .05) {
+            shade *= .95
+            if (off < .002 || off > .044 || Y < top + .004 || Y > top + length - .004) sewn(0)
+            const r = Math.hypot(X - sign * (.22 + .03), Y - (top + length / 2)); if (r < .011) shade = r < .007 ? 215 : 140
+          }
+        }
+        else for (const sign of [-1, 1]) {
           const x0 = sign * .17, x1 = sign * .27
           const t = clamp((Y - top) / length, 0, 1), lineX = x0 + (x1 - x0) * t
           if (Y > top && Y < top + length && Math.abs(X - lineX) < .006) shade *= .62
@@ -220,6 +229,20 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
         const top = panel.neckY + .18, w = .1, h = .14
         if (Math.abs(X - cx) < w && Y > top && Y < top + h) { shade *= .97; if (Math.abs(Math.abs(X - cx) - w) < .005 || Math.abs(Y - top - h) < .005) shade *= .8; if (Math.abs(Y - top - .02) < .005) shade = Math.min(shade, 90) }
       }
+    }
+    if (fabric.umbrellaYoke && !panel.front && ax < panel.shoulderX + .03) {
+      // Deepest at the centre back, rising to the armholes.
+      sewn(Math.abs(Y - (panel.shoulderY + .27 - .5 * ax * ax)))
+    }
+    if (fabric.raglanSeams) {
+      const rx = panel.neckEdge.x + (panel.underarm.x - panel.neckEdge.x) * clamp((Y - panel.neckEdge.y) / (panel.underarm.y - panel.neckEdge.y), 0, 1)
+      if (Y > panel.neckEdge.y && Y < panel.underarm.y) sewn(Math.abs(ax - rx) * .8)
+    }
+    if (fabric.sleevePocket && panel.front && X > panel.shoulderX + .14 && X < panel.shoulderX + .3) {
+      // Along the arm (which runs out along X): a narrow pocket with a zip down its length.
+      const top = panel.shoulderY + .02, h = .075, inside = Y > top && Y < top + h
+      if (inside) { shade *= .95; if (Math.abs(Y - top - h / 2) < .004) shade = Math.min(shade, 95) }
+      if (Y > top - .004 && Y < top + h + .004 && (Math.abs(Y - top) < .004 || Math.abs(Y - top - h) < .004 || X < panel.shoulderX + .146 || X > panel.shoulderX + .294)) sewn(0)
     }
     if (fabric.trucker && !panel.front) {
       const yoke = panel.shoulderY + .2, bottom = panel.hemY - (fabric.band?.hem ?? 0)

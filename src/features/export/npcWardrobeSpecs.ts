@@ -23,6 +23,14 @@ export type TopFabric = {
   band?: { cuff?: number; hem?: number }
   /** Trucker-jacket seams: a chest yoke with pointed flap pockets, tapering front seams, a back yoke and back seams. */
   trucker?: boolean
+  /** Slanted flap pockets with a button, instead of the bare slit of `sidePockets`. */
+  flapPockets?: boolean
+  /** A curved back yoke (the harrington's umbrella vent). */
+  umbrellaYoke?: boolean
+  /** Seam lines of a raglan sleeve, neck to underarm. */
+  raglanSeams?: boolean
+  /** A zipped utility pocket on the left upper sleeve (MA-1). */
+  sleevePocket?: boolean
   /** Twin-needle turned hems (tee style) on hem and cuff. */
   turnedHem?: boolean
   zip?: 'full' | 'quarter'
@@ -165,7 +173,7 @@ export const NPC_TOPS: TopSpec[] = [
     collar: { profile: [[0, 0], [.012, .045], [.014, .085], [.004, .098], [-.006, .088]], texture: 'rib' } },
   { id: 'out-003-harrington', slot: 'outer', name: 'Harrington jacket', variant: 'jacket', longSleeves: true, roughness: .9,
     pattern: { ease: { hemDrop: .06, hemX: 1.40, underarmX: 1.48, shoulderX: 1.12 }, sleeve: { endX: 1.47, lift: .05, opening: .22, torsoEase: 1.14 }, gravityDelay: true },
-    fabric: { base: 'twill', zip: 'full', rib: { cuff: .05, hem: .075 }, sidePockets: true },
+    fabric: { base: 'twill', zip: 'full', rib: { cuff: .05, hem: .075 }, sidePockets: true , flapPockets: true, umbrellaYoke: true, raglanSeams: true },
     collar: { profile: [[0, 0], [.006, .03], [.0, .05], [.025, .058], [.05, .04], [.072, .014]], conformFrom: 4, frontGap: .06, pointLength: 1.2, texture: 'plain' } },
   { id: 'out-004-work-fleece', slot: 'outer', name: 'Quarter-zip work fleece', variant: 'jacket', longSleeves: true, roughness: .99,
     pattern: { ease: { hemDrop: .14, hemX: 1.45, underarmX: 1.45, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .045, opening: .22, torsoEase: 1.12 }, gravityDelay: true },
@@ -265,7 +273,7 @@ export const NPC_TOPS: TopSpec[] = [
   // MA-1 bomber: nylon, a little padded, rib collar, cuffs and hem.
   { id: 'out-013-bomber-jacket', slot: 'outer', name: 'Bomber jacket', variant: 'jacket', longSleeves: true, roughness: .45, puff: .006,
     pattern: { ease: { hemDrop: .04, hemX: 1.42, underarmX: 1.44, shoulderX: 1.10 }, sleeve: { endX: 1.47, lift: .045, opening: .21, torsoEase: 1.10 }, gravityDelay: true },
-    fabric: { base: 'shell', zip: 'full', rib: { cuff: .055, hem: .085 }, sidePockets: true, trim: { piping: true } },
+    fabric: { base: 'shell', zip: 'full', rib: { cuff: .055, hem: .085 }, sidePockets: true, flapPockets: true, sleevePocket: true, trim: { piping: true } },
     collar: { profile: [[0, 0], [.012, .04], [.012, .075], [.002, .088], [-.006, .08]], texture: 'rib' } },
   // Denim trucker jacket: buttons to the hem, fold-down collar, chest pocket, waistband.
   { id: 'out-014-denim-jacket', slot: 'outer', name: 'Denim jacket', variant: 'jacket', longSleeves: true, roughness: .92,
