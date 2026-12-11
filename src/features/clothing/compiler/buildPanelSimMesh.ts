@@ -46,7 +46,11 @@ export function buildPanelSimMesh(
   options: CompilerOptions,
   particleOffset: number,
 ): CompiledPanelSimMesh {
-  const preset = QUALITY_PRESETS[options.quality]
+  // Export overrides (?simMax=, ?simSpacing=, ?simBend=): a finer cloth grid than 'ultra' for close-up garments.
+  const override = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? '')
+  const num = (key: string, fallback: number) => { const value = Number(override.get(key)); return override.has(key) && Number.isFinite(value) && value > 0 ? value : fallback }
+  const base = QUALITY_PRESETS[options.quality]
+  const preset = { ...base, maxDim: num('simMax', base.maxDim), spacing: num('simSpacing', base.spacing), bendCompliance: num('simBend', base.bendCompliance) }
   const stretchCompliance = panel.stretchCompliance ?? preset.stretchCompliance
   const bounds = boundsOf(panel)
 

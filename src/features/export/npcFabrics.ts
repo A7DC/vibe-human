@@ -41,7 +41,7 @@ function polyDistance(px: number, py: number, poly: Poly) {
  * Topstitching: a dashed thread line `at` (native units, ~2× metres) from an edge, as on real
  * sportswear (6 mm beside seams, just above rib bands). Dashes run along the panel (X + Y phase).
  */
-function topstitch(distance: number, at: number, X: number, Y: number, depth = .74) {
+function topstitch(distance: number, at: number, X: number, Y: number, depth = .955) {
   if (Math.abs(distance - at) > .0022) return 1
   return ((((X + Y) / .014) % 1 + 1) % 1) < .62 ? depth : 1
 }
@@ -130,8 +130,9 @@ export function paintTopFabric(panels: Record<string, PatternPanel>, fabric: Top
     rib(fabric.rib?.hem, d.hem, px)
     if (fabric.turnedHem) for (const kind of ['hem', ...(fabric.rib?.cuff ? [] : ['cuff'])]) {
       const dist = d[kind]
-      if (dist < .005) shade *= .92
-      if (Math.abs(dist - .02) < .0035 || Math.abs(dist - .029) < .003) shade *= .86
+      // Tone-on-tone thread: a real hem's twin needle shows as a faint line, not a dark stripe.
+      if (dist < .005) shade *= .97
+      if (Math.abs(dist - .02) < .0035 || Math.abs(dist - .029) < .003) shade *= .955
     }
     if (!fabric.rib?.neck && d.neck < .006) shade *= .9
     // Baked topstitching (the close-up player garments and the crowd share these maps).

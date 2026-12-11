@@ -137,7 +137,10 @@ export async function authorUpstreamDemo(root: THREE.Object3D, body: THREE.Skinn
     // HumanModel's actual interactive scene places human5 at [0,-3.1,0].
     root.scale.setScalar(1); root.quaternion.identity(); root.position.set(0, -3.1, 0); root.children[0].position.set(0, 0, 0)
     root.updateMatrixWorld(true); body.skeleton.update()
-    const collider = rebuildAvatarMeshCollider([body, head, ...(thinLayers ? [] : options.underLayers ?? [])], null, { id: 'avatar.mesh', skinOffset: .022, garmentThickness: .008, friction: .74, cellSize: .09, triangleStride: 1 })
+    // Export override (?skinOffset=): how far the cloth is held off the skin (native units; .022 reads as an inflated shell on thin tops).
+    const offsetParam = Number(new URLSearchParams(globalThis.location?.search ?? '').get('skinOffset'))
+    const skinOffset = Number.isFinite(offsetParam) && offsetParam > 0 ? offsetParam : .022
+    const collider = rebuildAvatarMeshCollider([body, head, ...(thinLayers ? [] : options.underLayers ?? [])], null, { id: 'avatar.mesh', skinOffset, garmentThickness: .008, friction: .74, cellSize: .09, triangleStride: 1 })
     if (!collider) throw new Error('Original garment authoring body collider is unavailable')
     const layerCollider = thinLayers && options.underLayers?.length ? rebuildAvatarMeshCollider(options.underLayers, null, { id: 'garment.layer', skinOffset: .022, garmentThickness: .008, friction: .74, cellSize: .09, triangleStride: 1 }) : null
     const snapshot = { version: 1, proxies: [], meshColliders: [collider.snapshot], lowResMeshPatches: layerCollider ? [{ ...layerCollider.snapshot, region: 'pelvis' as const }] : [] }

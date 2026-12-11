@@ -132,7 +132,7 @@ export type HatSpec = {
 const outline = (changes: Partial<TrouserOutline>): TrouserOutline => ({ ...DEFAULT_TROUSER_OUTLINE, ...changes })
 
 export const NPC_TOPS: TopSpec[] = [
-  { id: 'top-001-tee', slot: 'top', name: 'Plain tee', variant: 'tshirt', pattern: TOP_PATTERN_PRESETS.tshirt, longSleeves: false, roughness: .96,
+  { id: 'top-001-tee', slot: 'top', name: 'Plain tee', variant: 'tshirt', pattern: { ...TOP_PATTERN_PRESETS.tshirt, shape: { neckX: .84 } }, longSleeves: false, roughness: .96,
     fabric: { base: 'cotton', rib: { neck: .028 }, turnedHem: true } },
   { id: 'top-002-oversized-tee', slot: 'top', name: 'Oversized tee', variant: 'tshirt', longSleeves: false, roughness: .96,
     pattern: { ease: { hemDrop: .32, hemX: 1.72, underarmX: 1.62, shoulderX: 1.10 }, shape: { shoulderOut: .14, underarmDown: .09 }, sleeve: { endX: 1.0, lift: 0, opening: .44, torsoEase: 1 }, gravityDelay: true },
