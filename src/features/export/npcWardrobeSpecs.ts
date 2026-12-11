@@ -181,7 +181,7 @@ export const NPC_TOPS: TopSpec[] = [
     collar: { profile: [[0, 0], [.014, .05], [.012, .10], [.0, .118], [-.012, .105]], texture: 'fleece' } },
   // ---- JB Sports range (2001 London sportswear): tracksuit tops ----
   { id: 'out-005-shell-suit-jacket', slot: 'outer', name: 'Shell-suit jacket', variant: 'jacket', longSleeves: true, roughness: .45,
-    pattern: { ease: { hemDrop: .12, hemX: 1.55, underarmX: 1.55, shoulderX: 1.14 }, shape: { shoulderOut: .05 }, sleeve: { endX: 1.47, lift: .05, opening: .24, torsoEase: 1.16 }, gravityDelay: true },
+    pattern: { ease: { hemDrop: .2, hemX: 1.38, underarmX: 1.62, shoulderX: 1.24 }, shape: { shoulderOut: .05 }, sleeve: { endX: 1.5, lift: .05, opening: .29, torsoEase: 1.18 }, gravityDelay: true },
     fabric: { base: 'shell', zip: 'full', rib: { cuff: .045, hem: .055 }, trim: { diagonal: true } },
     collar: { profile: [[0, 0], [.012, .04], [.012, .075], [0, .085]], texture: 'plain' } },
   { id: 'out-006-funnel-track-top', slot: 'outer', name: 'Funnel-neck track top', variant: 'jacket', longSleeves: true, roughness: .55,
